@@ -28,8 +28,8 @@ export function pausaVigente(c: Pick<EstadoLocal, 'pausado' | 'pausadoHasta'>, a
   return c.pausado && (!c.pausadoHasta || ahora < new Date(c.pausadoHasta));
 }
 
-// ¿Se pueden hacer pedidos ahora? Horario + cierre manual (igual que
-// local_abierto() en la base, que es la que decide al crear el pedido).
+// ¿Se pueden hacer pedidos ahora? Horario + cierre manual (la parte de
+// local_abierto() que no depende de la compu principal; la base es la que decide).
 export function localAbierto(c: EstadoLocal, ahora: Date = new Date()): boolean {
   return !pausaVigente(c, ahora) && estaAbierto({ apertura: c.horarioApertura, cierre: c.horarioCierre }, ahora);
 }

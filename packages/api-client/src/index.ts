@@ -6,3 +6,4 @@ export * from './authService';
 export * from './imagenesService';
 export * from './notificacionesService';
 export * from './pagosService';
+export * from './compuPrincipalService';

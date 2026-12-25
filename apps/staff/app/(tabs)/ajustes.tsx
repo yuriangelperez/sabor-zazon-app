@@ -5,7 +5,9 @@ import { getConfiguracion, guardarHorario, mensajeError, pausarRecepcion, suscri
 import { Button, colors, radii, Selector, spacing, Text, TextInput } from '@sabor/ui';
 import { describirMomento, estaAbierto, HORAS_DEL_DIA, pausaVigente } from '@sabor/utils';
 
+import { CompuPrincipalPanel } from '../../components/CompuPrincipalPanel';
 import { EnvioPanel } from '../../components/EnvioPanel';
+import { useCompuPrincipal } from '../../services/compuPrincipal';
 import { activarAvisos, pedirPermisoEscritorio, useAvisosStore } from '../../services/notificaciones';
 import { useRepartidorStore } from '../../stores/useRepartidorStore';
 import { useSesionStore } from '../../stores/useSesionStore';
@@ -14,6 +16,7 @@ import { useSesionStore } from '../../stores/useSesionStore';
 export default function Ajustes() {
   const { perfil, salir } = useSesionStore();
   const avisos = useAvisosStore();
+  const compuPrincipal = useCompuPrincipal();
   const { whatsapp: whatsappRepartidor, setWhatsapp: setWhatsappRepartidor } = useRepartidorStore();
   const [config, setConfig] = useState<ConfiguracionLocal | null>(null);
   const [mensajePausa, setMensajePausa] = useState('');
@@ -52,6 +55,7 @@ export default function Ajustes() {
 
   const enHorario = config ? estaAbierto({ apertura: config.horarioApertura, cierre: config.horarioCierre }) : false;
   const cerradoAMano = config ? pausaVigente(config) : false;
+  const compuApagada = compuPrincipal.compu != null && !compuPrincipal.compu.conectada;
   const apertura = horario?.apertura ?? config?.horarioApertura ?? '';
   const cierre = horario?.cierre ?? config?.horarioCierre ?? '';
   const horarioCambiado = config != null && (apertura !== config.horarioApertura || cierre !== config.horarioCierre);
@@ -64,15 +68,17 @@ export default function Ajustes() {
       <Seccion titulo="Recepción de pedidos">
         {config ? (
           <>
-            <View style={[styles.estado, cerradoAMano || !enHorario ? styles.estadoPausado : styles.estadoActivo]}>
+            <View style={[styles.estado, cerradoAMano || !enHorario || compuApagada ? styles.estadoPausado : styles.estadoActivo]}>
               <Text style={styles.estadoTexto}>
                 {cerradoAMano
                   ? `Cerrado a mano: los clientes no pueden pedir. Se abre solo ${
                       config.pausadoHasta ? describirMomento(config.pausadoHasta) : 'cuando lo vuelvas a activar'
                     }.`
-                  : enHorario
-                    ? `Abierto: se están recibiendo pedidos. Cierra solo a las ${config.horarioCierre}.`
-                    : `Cerrado por horario. Abre solo a las ${config.horarioApertura}.`}
+                  : !enHorario
+                    ? `Cerrado por horario. Abre solo a las ${config.horarioApertura}.`
+                    : compuApagada
+                      ? 'Cerrado: la compu principal está apagada o sin recepción abierta. Se abre solo cuando vuelva.'
+                      : `Abierto: se están recibiendo pedidos. Cierra solo a las ${config.horarioCierre}.`}
               </Text>
             </View>
             <Fila texto="Recibir pedidos">
@@ -103,6 +109,10 @@ export default function Ajustes() {
         ) : (
           <Text style={styles.ayuda}>Cargando…</Text>
         )}
+      </Seccion>
+
+      <Seccion titulo="Compu principal">
+        <CompuPrincipalPanel {...compuPrincipal} />
       </Seccion>
 
       <Seccion titulo="Horario de atención">

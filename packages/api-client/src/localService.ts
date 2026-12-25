@@ -16,6 +16,15 @@ export async function getConfiguracion(): Promise<ConfiguracionLocal> {
   return configuracionDesdeRow(data as ConfiguracionRow);
 }
 
+// Lo que decide la base al crear un pedido: horario, cierre manual y compu
+// principal prendida.
+export async function getLocalAbierto(): Promise<boolean> {
+  asegurarConfiguracion();
+  const { data, error } = await supabase.rpc('local_abierto');
+  if (error) throw error;
+  return data === true;
+}
+
 // RF-13: "cerrar la tienda" / volver a recibir pedidos. Al cerrar, la base
 // calcula hasta cuándo: la próxima apertura del horario (0004_horarios.sql).
 export async function pausarRecepcion(pausado: boolean, mensaje?: string): Promise<void> {

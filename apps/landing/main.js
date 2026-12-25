@@ -114,7 +114,9 @@
             const cerradoAMano = c.pausado && (!c.pausado_hasta || new Date() < new Date(c.pausado_hasta));
             const mensaje = cerradoAMano
                 ? `${c.mensaje_pausa || 'Hoy no estamos tomando pedidos.'} Volvemos a abrir a las ${horario.apertura} hs.`
-                : null;
+                : abiertoPorHorario(horario)
+                  ? 'En este momento no estamos tomando pedidos. Probá de nuevo en unos minutos.'
+                  : null;
             pintarEstado(abierto === true, horario, mensaje);
         } catch (e) {
             // Sin conexión con Supabase: queda el horario de respaldo.

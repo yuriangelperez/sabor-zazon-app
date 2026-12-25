@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, EncabezadoBandera, fonts } from '@sabor/ui';
 
 import { AvisoNuevoPedido } from '../../components/AvisoNuevoPedido';
+import { useLatidoCompuPrincipal } from '../../services/compuPrincipal';
 import { activarAvisos, useAbrirPedidosAlTocarAviso } from '../../services/notificaciones';
 import { usePedidosEnVivo, usePedidosEnVivoStore } from '../../stores/usePedidosEnVivo';
 
@@ -16,6 +17,7 @@ function iconoTab(nombre: Icono) {
 
 export default function TabsLayout() {
   usePedidosEnVivo();
+  useLatidoCompuPrincipal();
 
   // Push de pedidos nuevos: registra este celular y, al tocar un aviso,
   // abre la pestaña de pedidos.
