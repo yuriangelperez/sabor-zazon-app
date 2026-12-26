@@ -72,8 +72,8 @@ export interface Preparacion {
 const SAZON = { aceite: 0.15, pimenton: 0.03, adobo: 0.03, onoto: 0.02, sal: 0.05 };
 export const PREPARACIONES: Record<string, Preparacion> = {
   'prep-picado': { nombre: 'Picado de verduras', unidad: 'kg', una: 'kg', usa: { cebolla: 2.3, morron: 1.2, ajo: 0.12, verdeo: 0.5 }, sale: 4 },
-  'prep-carne': { nombre: 'Carne mechada', unidad: 'bolsas', una: 'bolsa', usa: { carne: 5, 'prep-picado': 2, ...SAZON, arranque: 18 }, sale: 18 },
-  'prep-pollo': { nombre: 'Pollo desmechado', unidad: 'bolsas', una: 'bolsa', usa: { pollo: 5, 'prep-picado': 1.5, ...SAZON, arranque: 19 }, sale: 19 },
+  'prep-carne': { nombre: 'Carne mechada', unidad: 'bolsas', una: 'bolsa', usa: { carne: 5, 'prep-picado': 2, ...SAZON, arranque: 20 }, sale: 20 },
+  'prep-pollo': { nombre: 'Pollo desmechado', unidad: 'bolsas', una: 'bolsa', usa: { pollo: 5, 'prep-picado': 1.5, ...SAZON, arranque: 21 }, sale: 21 },
   'prep-porotos': {
     nombre: 'Porotos cocidos', unidad: 'kg', una: 'kg',
     usa: { porotos: 1, 'prep-picado': 0.5, aceite: 0.05, pimenton: 0.01, adobo: 0.01, sal: 0.02 }, sale: 2.3,
@@ -165,6 +165,13 @@ export interface Calculadora {
 
 const SIN_COSTEAR = 'producto:';
 
+// La freidora lleva 6 litros y se cambia cada dos semanas (dicho por el local).
+// Cuánto se fríe en ese tiempo es una estimación: 144 arepas o empanadas, y un
+// tequeño cuenta como 0,3.
+const LITROS_FREIDORA = 6;
+const FRITOS_POR_CAMBIO = 144;
+const FREIR = LITROS_FREIDORA / FRITOS_POR_CAMBIO;
+
 export function calcularCostos(
   datos: DatosCostos,
   productos: Producto[],
@@ -226,8 +233,6 @@ export function calcularCostos(
     }
     return r;
   };
-  // El aceite de freír es una estimación: un litro cada 24 arepas o empanadas.
-  const FREIR = 1 / 24;
   const BOLSA: Receta = { camiseta: 1, cinta: 0.01 };
   const SALSA: Receta = { 'prep-salsa': 1, dip: 1 };
   const opcion = (id: string): Receta =>

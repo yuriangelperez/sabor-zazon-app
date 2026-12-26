@@ -8,10 +8,13 @@ import {
   alcanzaPara,
   cantidadConUnidad,
   cantidadCorta,
+  GRAMOS_BOLSA,
   leerNumero,
   nombreUnidad,
   numeroCorto,
   quedaPoco,
+  rindeDesdeGramos,
+  rindeEnGramos,
 } from '@sabor/utils';
 
 import { LINEA, MAL, usePagina } from '../constants/panel';
@@ -19,7 +22,7 @@ import { Nivel, piezas } from './piezas';
 
 const PASO = { bolsa: 1, kg: 0.5, unidad: 1 } as const;
 const AYUDA_RINDE = {
-  bolsa: 'Cuántos salen de una bolsa:',
+  bolsa: `Gramos que lleva cada uno (la bolsa pesa ${GRAMOS_BOLSA} g):`,
   kg: 'Gramos que lleva cada uno:',
   unidad: 'Cuántos trae cada uno:',
 } as const;
@@ -97,7 +100,12 @@ export function FilaRelleno({
   };
 
   const valoresNuevos = editando
-    ? Object.fromEntries(rendimientos.map((x) => [x.productoId, leerNumero(editando.valores[x.productoId])]))
+    ? Object.fromEntries(
+        rendimientos.map((x) => {
+          const n = leerNumero(editando.valores[x.productoId]);
+          return [x.productoId, n ? rindeDesdeGramos(r.unidad, n) : null];
+        })
+      )
     : {};
   const avisarNuevo = editando ? leerNumero(editando.avisar) : null;
   const edicionValida = avisarNuevo != null && Object.values(valoresNuevos).every((v) => v != null && v > 0);
@@ -259,7 +267,7 @@ export function FilaRelleno({
                     {g.filas.map((x) => (
                       <View key={x.productoId} style={styles.opcion}>
                         <Text style={styles.opcionNumero}>
-                          {r.cantidad == null ? `${numeroCorto(x.valor)}${r.unidad === 'kg' ? ' g' : ''}` : alcanzaPara(r, x.valor)}
+                          {r.cantidad == null ? `${numeroCorto(rindeEnGramos(r.unidad, x.valor))}${r.unidad === 'unidad' ? '' : ' g'}` : alcanzaPara(r, x.valor)}
                         </Text>
                         <Text style={[piezas.texto, { flex: 1 }]}>{nombreDe(x.productoId, productos).replace(/^(Arepa|Empanada) (de )?/, '')}</Text>
                       </View>
@@ -268,12 +276,12 @@ export function FilaRelleno({
                 ))}
               </View>
               <Button
-                label={r.unidad === 'kg' ? 'Cambiar cuántos gramos lleva' : 'Cambiar cuánto rinde'}
+                label={r.unidad === 'unidad' ? 'Cambiar cuánto rinde' : 'Cambiar cuántos gramos lleva'}
                 variante="contorno"
                 onPress={() =>
                   setEditando({
                     avisar: numeroCorto(r.avisarCon, 2),
-                    valores: Object.fromEntries(rendimientos.map((x) => [x.productoId, numeroCorto(x.valor, 2)])),
+                    valores: Object.fromEntries(rendimientos.map((x) => [x.productoId, numeroCorto(rindeEnGramos(r.unidad, x.valor), 2)])),
                   })
                 }
                 icono={<Ionicons name="create-outline" size={18} color={colors.acento} />}
