@@ -35,7 +35,11 @@ function correr(comando, argumentos, cwd) {
   }
 }
 
+// prebuild cambia los comandos de package.json: se deja como estaba.
+const paquete = join(app, 'package.json');
+const paqueteOriginal = readFileSync(paquete);
 correr('npx', ['expo', 'prebuild', '--platform', 'android', '--clean', '--no-install'], app);
+writeFileSync(paquete, paqueteOriginal);
 
 const gradle = join(android, 'app', 'build.gradle');
 const original = readFileSync(gradle, 'utf8');
