@@ -16,6 +16,8 @@ const COLUMNAS: { estado: EstadoPedido; titulo: string; corto: string; color: st
 
 // Con menos ancho que esto se ve una sola columna por vez.
 const ANCHO_TRES_COLUMNAS = 760;
+// Y con menos que esto, las tres columnas van más pegadas.
+const ANCHO_COMODO = 900;
 
 // RF-09: pedidos en curso, en tiempo real. En la compu, las tres columnas; en
 // el celular, una por pantalla y se pasa deslizando o tocando su nombre.
@@ -59,10 +61,10 @@ export default function Pedidos() {
       ) : null}
 
       {ancho >= ANCHO_TRES_COLUMNAS ? (
-        <View style={[styles.columnas, { paddingHorizontal: borde }]}>
+        <View style={[styles.columnas, { paddingHorizontal: borde }, ancho < ANCHO_COMODO && { gap: 10 }]}>
           {COLUMNAS.map((c) => (
             <View key={c.estado} style={styles.columna}>
-              <Columna {...c} pedidos={porEstado(c.estado)} refrescando={refrescando} onRefrescar={refrescar} />
+              <Columna {...c} pegada={ancho < ANCHO_COMODO} pedidos={porEstado(c.estado)} refrescando={refrescando} onRefrescar={refrescar} />
             </View>
           ))}
         </View>
@@ -117,6 +119,7 @@ function Columna({
   titulo,
   color,
   vacio,
+  pegada,
   pedidos,
   refrescando,
   onRefrescar,
@@ -124,12 +127,13 @@ function Columna({
   titulo: string;
   color: string;
   vacio: string;
+  pegada?: boolean;
   pedidos: Pedido[];
   refrescando: boolean;
   onRefrescar: () => void;
 }) {
   return (
-    <View style={[styles.lista, { borderTopColor: color }]}>
+    <View style={[styles.lista, { borderTopColor: color }, pegada && { paddingHorizontal: 8 }]}>
       <View style={styles.encabezado}>
         <Text accessibilityRole="header" style={styles.columnaTitulo}>
           {titulo}
@@ -155,7 +159,7 @@ const styles = StyleSheet.create({
   error: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.cerrado, padding: spacing.sm },
   errorTexto: { color: colors.textPrimary, flex: 1, fontSize: 13 },
 
-  columnas: { flex: 1, flexDirection: 'row', gap: 16, paddingTop: 4, paddingBottom: 16, width: '100%', maxWidth: 1240 },
+  columnas: { flex: 1, flexDirection: 'row', gap: 16, paddingTop: 4, paddingBottom: 16, width: '100%' },
   columna: { flex: 1, minWidth: 0 },
   lista: {
     flexShrink: 1,

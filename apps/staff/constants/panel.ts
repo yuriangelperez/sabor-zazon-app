@@ -21,7 +21,6 @@ export function usePagina() {
   const borde = angosta ? 16 : 28;
   const contenido: ViewStyle = {
     width: '100%',
-    maxWidth: 1240,
     paddingHorizontal: borde,
     paddingTop: 4,
     paddingBottom: 40,

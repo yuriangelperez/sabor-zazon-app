@@ -104,10 +104,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    maxWidth: 1184,
   },
   cerrado: {
-    maxWidth: 1184,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

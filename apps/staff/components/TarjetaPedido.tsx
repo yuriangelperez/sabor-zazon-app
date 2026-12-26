@@ -325,9 +325,9 @@ function LineaTotal({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 
 const styles = StyleSheet.create({
   tarjeta: { padding: 14, gap: 11 },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   numero: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
-  entrega: { paddingHorizontal: 9, paddingVertical: 1, borderRadius: 6, backgroundColor: LINEA },
+  entrega: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: LINEA },
   entregaTexto: { color: colors.textPrimary, fontSize: 12, lineHeight: 18, fontWeight: '600' },
   derecha: { flex: 1, textAlign: 'right' },
   meta: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
