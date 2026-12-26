@@ -18,14 +18,14 @@ const estilo = {
   fontSize: 16,
 };
 
-export function Desplegable({ titulo, valor, opciones, onChange }: DesplegableProps) {
+export function Desplegable({ titulo, valor, opciones, onChange, compacto }: DesplegableProps) {
   return createElement(
     'select',
     {
       'aria-label': titulo,
       value: valor,
       onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-      style: estilo,
+      style: compacto ? { ...estilo, padding: '0 2px 0 6px', fontSize: 15 } : estilo,
     },
     opciones.map((o) => createElement('option', { key: o.id, value: o.id }, o.label))
   );

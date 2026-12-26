@@ -7,6 +7,8 @@ export interface DetalleCosto {
   cantidad: number;
   monto?: number; // compra y costo: lo que se pagó por esa cantidad
   aproximado?: boolean; // el monto salió de repartir el total de la compra
+  /** Como se escribió, si no fue en la unidad de la cosa: 3 cabezas de 50 gramos. */
+  escrito?: { cantidad: number; medida: string; pesa?: number };
 }
 
 export interface RegistroCosto {

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { UnidadInsumo } from '@sabor/types';
+import type { DetalleCosto, UnidadInsumo } from '@sabor/types';
 import { agregarInsumo, borrarCosto } from '@sabor/api-client';
 import { Button, colors, Text } from '@sabor/ui';
-import { formatPrice, leerCantidad, leerPesos, repartirCompra } from '@sabor/utils';
+import {
+  comoSeEscribio, enSuUnidad, formatPrice, leerPesos, medidaUsada, numeroCorto, pieza, repartirCompra,
+  type Calculadora, type Escrito,
+} from '@sabor/utils';
 
 import { LINEA, usePagina } from '../../constants/panel';
 import { useRellenosStore } from '../../stores/useRellenosStore';
@@ -11,9 +14,23 @@ import { Caja } from '../Caja';
 import { Desplegable } from '../Desplegable';
 import { BotonNeutro, Campo, Enlace, Interruptor, Opcion, piezas } from '../piezas';
 import { Aviso, BotonIcono, CampoFila, fechaCorta, FilaRegistro, useGuardado, type PropsCostos } from './comun';
+import { ElegirMedida, PesoPieza } from './medida';
 
-const VACIA = { id: '', cantidad: '', monto: '' };
+const VACIA = { id: '', cantidad: '', medida: '', pesa: '', monto: '' };
 const UNIDADES: UnidadInsumo[] = ['kg', 'litros', 'unid.'];
+
+/** "$800 por cabeza, $16.000 por kg"; `n` es la cantidad en la unidad de la cosa. */
+function precioPor(c: Calculadora, id: string, monto: number, n: number, e: Escrito): string {
+  const una = pieza(id, c.unidad(id), e.medida);
+  const cada = una && enSuUnidad(id, c.unidad(id), { ...e, cantidad: '1' });
+  const suya = `${formatPrice(monto / n)} por ${c.por(id)}`;
+  return cada ? `${formatPrice((monto / n) * cada)} por ${una}, ${suya}` : suya;
+}
+function comoFue(c: Calculadora, d: DetalleCosto): string {
+  const monto = d.monto ?? 0;
+  if (!d.escrito) return `${c.nombre(d.id)}: ${formatPrice(monto / d.cantidad)} por ${c.por(d.id)}`;
+  return `${c.nombre(d.id)}: ${formatPrice(monto)} por ${numeroCorto(d.escrito.cantidad, 2)} ${d.escrito.medida}`;
+}
 
 export function Compras(props: PropsCostos & { soloCosto: boolean; setSoloCosto: (v: boolean) => void }) {
   const { soloCosto, setSoloCosto } = props;
@@ -48,8 +65,9 @@ function Compra({ datos, calculo, registrar, recargar }: PropsCostos) {
     ...calculo.insumos.map((id) => ({ id, label: calculo.nombre(id) })).sort((a, b) => a.label.localeCompare(b.label, 'es')),
   ];
   const escritas = filas.filter((f) => f.id || f.cantidad || f.monto);
-  const completas = escritas.length > 0 && escritas.every((f) => f.id && leerCantidad(f.cantidad));
-  const leidas = escritas.map((f) => ({ id: f.id, cantidad: leerCantidad(f.cantidad) ?? 0, monto: leerPesos(f.monto) }));
+  const enBase = (f: typeof VACIA) => (f.id ? enSuUnidad(f.id, calculo.unidad(f.id), f) : null);
+  const completas = escritas.length > 0 && escritas.every(enBase);
+  const leidas = escritas.map((f) => ({ id: f.id, cantidad: enBase(f) ?? 0, monto: leerPesos(f.monto) }));
   const reparto = (() => {
     if (!completas) return { detalle: null, error: null };
     try {
@@ -63,11 +81,11 @@ function Compra({ datos, calculo, registrar, recargar }: PropsCostos) {
   const pie = (i: number): string => {
     const f = filas[i];
     const d = reparto.detalle?.[escritas.indexOf(f)];
-    const cantidad = leerCantidad(f.cantidad);
+    const cantidad = enBase(f);
     const monto = d?.monto ?? leerPesos(f.monto);
     if (!f.id || !cantidad || !monto) return '';
     const unidad = monto / cantidad;
-    const precio = `${formatPrice(unidad)} por ${calculo.por(f.id)}`;
+    const precio = precioPor(calculo, f.id, monto, cantidad, f);
     if (d?.aproximado) return `Aproximado: ${formatPrice(monto)}, a ${precio}`;
     const antes = calculo.pagado[f.id]?.slice(-1)[0];
     if (!antes) return precio;
@@ -76,10 +94,11 @@ function Compra({ datos, calculo, registrar, recargar }: PropsCostos) {
   };
 
   const guardar = async () => {
-    if (!completas) return avisar('Falta elegir qué compraste o la cantidad.');
+    if (!completas) return avisar('Falta elegir qué compraste, la cantidad o cuánto pesa cada una.');
     if (!reparto.detalle) return avisar(reparto.error ?? 'Falta cuánto pagaste.');
     const bien = await ejecutar(async () => {
-      await registrar({ tipo: 'compra', lugar, detalle: reparto.detalle!, mueveStock: suma });
+      const detalle = reparto.detalle!.map((d, i) => ({ ...d, ...comoSeEscribio(d.id, calculo.unidad(d.id), escritas[i]) }));
+      await registrar({ tipo: 'compra', lugar, detalle, mueveStock: suma });
       await Promise.all([recargar(), cargarRellenos()]);
     }, 'Compra guardada. Los costos ya se actualizaron.');
     if (bien) {
@@ -98,9 +117,14 @@ function Compra({ datos, calculo, registrar, recargar }: PropsCostos) {
     }, `${nombre} quedó en la lista.`);
     if (!bien) return;
     const libre = filas.findIndex((f) => !f.id);
-    setFilas(libre < 0 ? [...filas, { ...VACIA, id }] : filas.map((f, i) => (i === libre ? { ...f, id } : f)));
+    const medida = nuevo.unidad === 'unid.' ? 'unidades' : nuevo.unidad;
+    setFilas(libre < 0 ? [...filas, { ...VACIA, id, medida }] : filas.map((f, i) => (i === libre ? { ...f, id, medida } : f)));
     setNuevo(null);
   };
+
+  const quitar = (i: number) => (
+    <BotonIcono icono="close" etiqueta="Quitar renglón" onPress={() => setFilas(filas.length > 1 ? filas.filter((_, j) => j !== i) : [VACIA])} />
+  );
 
   const compras = datos.registros.filter((r) => r.tipo === 'compra').reverse();
   return (
@@ -113,35 +137,46 @@ function Compra({ datos, calculo, registrar, recargar }: PropsCostos) {
         {filas.map((f, i) => (
           <View key={i} style={styles.compra}>
             <View style={angosta ? styles.pilaChica : styles.renglon}>
-              <View style={{ flex: angosta ? undefined : 1.4, minWidth: 0, gap: 6 }}>
-                <Text style={piezas.etiqueta}>Qué</Text>
-                <Desplegable titulo="Qué compraste" valor={f.id} opciones={opciones} onChange={(id) => cambiar(i, { id })} />
+              <View style={[styles.renglon, { flex: angosta ? undefined : 1 }]}>
+                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                  <Text style={piezas.etiqueta}>Qué</Text>
+                  <Desplegable
+                    titulo="Qué compraste"
+                    valor={f.id}
+                    opciones={opciones}
+                    onChange={(id) => cambiar(i, { id, ...(id ? medidaUsada(datos, id, calculo.unidad(id)) : null) })}
+                  />
+                </View>
+                {angosta ? quitar(i) : null}
               </View>
-              <View style={[styles.renglon, { flex: angosta ? undefined : 1.8 }]}>
+              <View style={[styles.renglon, { flex: angosta ? undefined : 2.6 }]}>
                 <Campo
-                  etiqueta={f.id ? `Cantidad, ${calculo.unidad(f.id)}` : 'Cantidad'}
+                  etiqueta="Cantidad"
                   value={f.cantidad}
                   onChangeText={(cantidad) => cambiar(i, { cantidad })}
                   keyboardType="decimal-pad"
                   maxLength={8}
-                  estilo={{ flex: 1 }}
+                  estilo={{ flex: 0.8 }}
                 />
+                {f.id ? (
+                  <View style={{ flex: 1.35, minWidth: 0, gap: 6 }}>
+                    <Text style={piezas.etiqueta}>Unidad</Text>
+                    <ElegirMedida id={f.id} nombre={calculo.nombre(f.id)} unidad={calculo.unidad(f.id)} medida={f.medida} onCambio={(medida) => cambiar(i, { medida })} />
+                  </View>
+                ) : null}
                 <Campo
                   etiqueta="Pagaste, $"
                   value={f.monto}
                   onChangeText={(monto) => cambiar(i, { monto })}
                   keyboardType="number-pad"
                   maxLength={12}
-                  placeholder="Si lo sabés"
-                  estilo={{ flex: 1.2 }}
+                  placeholder="Si sabés"
+                  estilo={{ flex: 1.1 }}
                 />
-                <BotonIcono
-                  icono="close"
-                  etiqueta="Quitar renglón"
-                  onPress={() => setFilas(filas.length > 1 ? filas.filter((_, j) => j !== i) : [VACIA])}
-                />
+                {angosta ? null : quitar(i)}
               </View>
             </View>
+            {f.id ? <PesoPieza id={f.id} nombre={calculo.nombre(f.id)} unidad={calculo.unidad(f.id)} escrito={f} onCambio={(pesa) => cambiar(i, { pesa })} /> : null}
             {pie(i) ? <Text style={styles.nota}>{pie(i)}</Text> : null}
           </View>
         ))}
@@ -208,28 +243,35 @@ function Compra({ datos, calculo, registrar, recargar }: PropsCostos) {
 
 const GRUPOS = [
   { id: 'principal', titulo: 'Lo principal', icono: 'restaurant-outline', ayuda: 'Con esto ya tenés una primera idea de cuánto cuesta cada producto.' },
-  { id: 'condimento', titulo: 'Verduras y condimentos', icono: 'leaf-outline', ayuda: 'Si no sabés alguno, dejalo vacío y sumalo después.' },
+  { id: 'condimento', titulo: 'Verduras y condimentos', icono: 'leaf-outline', ayuda: 'Elegí si el precio es por kg, por gramos o por unidad. Si no sabés alguno, dejalo vacío y sumalo después.' },
   { id: 'envase', titulo: 'Envases y bolsas', icono: 'bag-handle-outline', ayuda: 'Si viene en paquete, poné el precio del paquete y cuántos trae. Ej: $5.000 por 100.' },
   { id: 'producto', titulo: 'Lo que se compra hecho', icono: 'cube-outline', ayuda: 'Productos de tu menú que no se preparan en el local.' },
 ] as const;
-const ETIQUETA: Record<string, string> = { kg: 'Kg', litros: 'Litros', rollos: 'Rollos', 'unid.': 'Unidades' };
+
+// La cantidad que viene puesta: nadie sabe cuánto sale un gramo.
+const porDefecto = (medida: string) => (medida === 'gramos' || medida === 'ml' ? '100' : '1');
 
 // Cuánto sale cada cosa, sin haberla comprado. No cambia el stock.
 function SoloCosto({ datos, calculo, registrar, recargar }: PropsCostos) {
   const { dosColumnas } = usePagina();
-  const [escrito, setEscrito] = useState<Record<string, { monto: string; cantidad: string }>>({});
+  const [escrito, setEscrito] = useState<Record<string, Escrito & { monto: string }>>({});
   const { ocupado, aviso, ejecutar, limpiar } = useGuardado();
 
-  const leer = (id: string) => {
-    const e = escrito[id];
-    const monto = leerPesos(e?.monto ?? '');
-    const cantidad = leerCantidad(e?.cantidad ?? '1');
-    return monto && cantidad ? { id, monto, cantidad } : null;
+  const de = (id: string) => {
+    if (escrito[id]) return escrito[id];
+    const usada = medidaUsada(datos, id, calculo.unidad(id));
+    return { monto: '', cantidad: porDefecto(usada.medida), ...usada };
+  };
+  const leer = (id: string): DetalleCosto | null => {
+    const e = de(id);
+    const monto = leerPesos(e.monto);
+    const cantidad = enSuUnidad(id, calculo.unidad(id), e);
+    return monto && cantidad ? { id, monto, cantidad, ...comoSeEscribio(id, calculo.unidad(id), e) } : null;
   };
   const listos = Object.keys(escrito).flatMap((id) => leer(id) ?? []);
-  const cambiar = (id: string, c: Partial<{ monto: string; cantidad: string }>) => {
+  const cambiar = (id: string, c: Partial<Escrito & { monto: string }>) => {
     limpiar();
-    setEscrito({ ...escrito, [id]: { ...(escrito[id] ?? { monto: '', cantidad: '1' }), ...c } });
+    setEscrito({ ...escrito, [id]: { ...de(id), ...c } });
   };
   const guardar = async () => {
     const bien = await ejecutar(async () => {
@@ -240,24 +282,35 @@ function SoloCosto({ datos, calculo, registrar, recargar }: PropsCostos) {
   };
 
   const fila = (id: string, i: number) => {
+    const e = de(id);
     const nuevo = leer(id);
     const hoy = calculo.precio(id);
+    const nombre = calculo.nombre(id);
+    const unidad = calculo.unidad(id);
+    const cambiarMedida = (medida: string) =>
+      cambiar(id, { medida, cantidad: e.cantidad === porDefecto(e.medida) ? porDefecto(medida) : e.cantidad });
     return (
       <View key={id} style={[styles.costo, i > 0 && styles.linea]}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={piezas.texto}>{calculo.nombre(id)}</Text>
-          <Text style={[styles.nota, nuevo ? { color: colors.acento } : !hoy && { color: '#F3A483' }]}>
-            {nuevo ? `${formatPrice(nuevo.monto / nuevo.cantidad)} por ${calculo.por(id)}` : hoy ? `Hoy ${formatPrice(hoy)} por ${calculo.por(id)}` : 'Falta'}
-          </Text>
+        <View style={styles.costoFila}>
+          <View style={styles.costoNombre}>
+            <Text style={piezas.texto}>{nombre}</Text>
+            <Text style={[styles.nota, nuevo ? { color: colors.acento } : !hoy && { color: '#F3A483' }]}>
+              {nuevo ? precioPor(calculo, id, nuevo.monto!, nuevo.cantidad, e) : hoy ? `Hoy ${formatPrice(hoy)} por ${calculo.por(id)}` : 'Falta'}
+            </Text>
+          </View>
+          <View style={styles.costoCampos}>
+            <View style={{ gap: 4 }}>
+              <Text style={piezas.etiqueta}>Sale, $</Text>
+              <CampoFila monto etiqueta={`Cuánto sale ${nombre}, en pesos`} valor={e.monto} onCambio={(monto) => cambiar(id, { monto })} ancho={96} />
+            </View>
+            <View style={{ gap: 4 }}>
+              <Text style={piezas.etiqueta}>Por</Text>
+              <CampoFila etiqueta={`Por cuánto de ${nombre}`} valor={e.cantidad} onCambio={(cantidad) => cambiar(id, { cantidad })} ancho={64} />
+            </View>
+            <ElegirMedida id={id} nombre={nombre} unidad={unidad} medida={e.medida} onCambio={cambiarMedida} ancho={108} />
+          </View>
         </View>
-        <View style={{ gap: 4 }}>
-          <Text style={piezas.etiqueta}>Sale, $</Text>
-          <CampoFila monto etiqueta={`Cuánto sale ${calculo.nombre(id)}, en pesos`} valor={escrito[id]?.monto ?? ''} onCambio={(monto) => cambiar(id, { monto })} ancho={104} />
-        </View>
-        <View style={{ gap: 4 }}>
-          <Text style={piezas.etiqueta}>{ETIQUETA[calculo.unidad(id)] ?? 'Cantidad'}</Text>
-          <CampoFila etiqueta={`Por cuánto, en ${calculo.unidad(id)}`} valor={escrito[id]?.cantidad ?? '1'} onCambio={(cantidad) => cambiar(id, { cantidad })} ancho={72} />
-        </View>
+        <PesoPieza id={id} nombre={nombre} unidad={unidad} escrito={e} onCambio={(pesa) => cambiar(id, { pesa })} />
       </View>
     );
   };
@@ -308,7 +361,7 @@ function SoloCosto({ datos, calculo, registrar, recargar }: PropsCostos) {
                   registro={{ ...r, mueveStock: false }}
                   primera={i === 0}
                   titulo={fechaCorta(r.creadoEn)}
-                  detalle={r.detalle.map((d) => `${calculo.nombre(d.id)}: ${formatPrice((d.monto ?? 0) / d.cantidad)}`).join('. ')}
+                  detalle={r.detalle.map((d) => comoFue(calculo, d)).join('. ')}
                   onBorrar={async (id) => {
                     await borrarCosto(id);
                     await recargar();
@@ -329,7 +382,10 @@ const styles = StyleSheet.create({
   pilaChica: { gap: 10 },
   renglon: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   compra: { gap: 6, borderTopWidth: 1, borderTopColor: LINEA, paddingTop: 12 },
-  costo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9 },
+  costo: { gap: 8, paddingVertical: 9 },
+  costoFila: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 },
+  costoNombre: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 0 },
+  costoCampos: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   linea: { borderTopWidth: 1, borderTopColor: LINEA },
   nota: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   total: { color: colors.acento, fontSize: 22, lineHeight: 28, fontWeight: '700' },

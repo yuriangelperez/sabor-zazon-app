@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { DatosCostos } from '@sabor/types';
 import { borrarCosto } from '@sabor/api-client';
 import { Button, colors, Text } from '@sabor/ui';
-import { enumerar, faltaPrincipal, formatPrice, leerCantidad, numeroCorto, PREPARACIONES, RELLENO_DE, type Calculadora } from '@sabor/utils';
+import {
+  comoSeEscribio, enSuUnidad, enumerar, faltaPrincipal, formatPrice, leerCantidad, medidaUsada, numeroCorto, pasarA, PREPARACIONES, RELLENO_DE,
+  type Calculadora, type Escrito,
+} from '@sabor/utils';
 
 import { LINEA, usePagina } from '../../constants/panel';
 import { useRellenosStore } from '../../stores/useRellenosStore';
@@ -10,15 +14,27 @@ import { Caja } from '../Caja';
 import { Desplegable } from '../Desplegable';
 import { Campo, Interruptor, Opcion, piezas } from '../piezas';
 import { Aviso, BotonIcono, CampoFila, fechaCorta, FilaRegistro, useGuardado, type PropsCostos } from './comun';
+import { ElegirMedida, PesoPieza } from './medida';
 
-const deTanda = (c: Calculadora, id: string) => Object.entries(c.tanda(id).usa).map(([i, n]) => ({ id: i, cantidad: numeroCorto(n, 3) }));
+type Usado = Escrito & { id: string };
+
+// Cada cosa en la unidad que se usó la última vez; si no, lo que es menos de un kg va en gramos.
+function deTanda(datos: DatosCostos, c: Calculadora, id: string): Usado[] {
+  return Object.entries(c.tanda(id).usa).map(([i, n]) => {
+    const unidad = c.unidad(i);
+    const { medida, pesa } = medidaUsada(datos, i, unidad, true);
+    const suya = { cantidad: numeroCorto(n, 3), medida: unidad, pesa };
+    const chica = n < 1 ? { kg: 'gramos', litros: 'ml' }[unidad] : undefined;
+    return { id: i, ...pasarA(i, unidad, suya, medida === unidad && chica ? chica : medida) };
+  });
+}
 
 // Lo que se usó y cuánto salió: de ahí sale cuánto cuesta cada bolsa, cada masa o cada tequeño.
 export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
-  const { dosColumnas } = usePagina();
+  const { dosColumnas, angosta } = usePagina();
   const cargarRellenos = useRellenosStore((s) => s.cargar);
   const [prepara, setPrepara] = useState('prep-carne');
-  const [usa, setUsa] = useState(() => deTanda(calculo, 'prep-carne'));
+  const [usa, setUsa] = useState(() => deTanda(datos, calculo, 'prep-carne'));
   const [salio, setSalio] = useState('');
   const [mueve, setMueve] = useState(true);
   const { ocupado, aviso, ejecutar, avisar, limpiar } = useGuardado();
@@ -27,12 +43,13 @@ export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
   const elegir = (id: string) => {
     limpiar();
     setPrepara(id);
-    setUsa(deTanda(calculo, id));
+    setUsa(deTanda(datos, calculo, id));
     setSalio('');
   };
   const usado = usa.flatMap((u) => {
-    const cantidad = leerCantidad(u.cantidad);
-    return cantidad ? [{ id: u.id, cantidad }] : [];
+    const unidad = calculo.unidad(u.id);
+    const cantidad = enSuUnidad(u.id, unidad, u);
+    return cantidad ? [{ id: u.id, cantidad, ...comoSeEscribio(u.id, unidad, u) }] : [];
   });
   const total = usado.reduce((acc, u) => acc + u.cantidad * calculo.precio(u.id), 0);
   const cuantos = leerCantidad(salio);
@@ -43,8 +60,8 @@ export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
   const guardar = async () => {
     if (usado.length === 0) return avisar('Agregá al menos una cosa que usaron.');
     if (!cuantos) return avisar('Falta poner cuánto salió.');
-    if (usa.some((u) => u.cantidad.trim() && !/^0+([.,]0*)?$/.test(u.cantidad.trim()) && !leerCantidad(u.cantidad))) {
-      return avisar('Hay una cantidad que no se entiende.');
+    if (usa.some((u) => u.cantidad.trim() && !/^0+([.,]0*)?$/.test(u.cantidad.trim()) && !enSuUnidad(u.id, calculo.unidad(u.id), u))) {
+      return avisar('Hay una cantidad que no se entiende, o falta cuánto pesa cada una.');
     }
     const bien = await ejecutar(async () => {
       await registrar({ tipo: 'preparacion', prepara, salio: cuantos, detalle: usado, mueveStock: mueve });
@@ -79,24 +96,25 @@ export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
           </Text>
           <View>
             {usa.map((u, i) => {
-              const cuesta = (leerCantidad(u.cantidad) ?? 0) * calculo.precio(u.id);
+              const unidad = calculo.unidad(u.id);
+              const nombre = calculo.nombre(u.id);
+              const cuesta = (enSuUnidad(u.id, unidad, u) ?? 0) * calculo.precio(u.id);
+              const cambiar = (c: Partial<Escrito>) => {
+                limpiar();
+                setUsa(usa.map((x) => (x.id === u.id ? { ...x, ...c } : x)));
+              };
               return (
-                <View key={u.id} style={[styles.fila, i > 0 && styles.linea]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={piezas.texto}>{calculo.nombre(u.id)}</Text>
-                    <Text style={styles.nota}>{cuesta ? formatPrice(cuesta) : 'Sin costo'}</Text>
+                <View key={u.id} style={[{ gap: 8, paddingVertical: 8 }, i > 0 && styles.linea]}>
+                  <View style={[styles.fila, angosta && { flexWrap: 'wrap' }]}>
+                    <View style={angosta ? { width: '100%' } : { flex: 1, minWidth: 0 }}>
+                      <Text style={piezas.texto}>{nombre}</Text>
+                      <Text style={styles.nota}>{cuesta ? formatPrice(cuesta) : 'Sin costo'}</Text>
+                    </View>
+                    <CampoFila etiqueta={`Cuánto usaron de ${nombre}`} valor={u.cantidad} onCambio={(cantidad) => cambiar({ cantidad })} ancho={70} />
+                    <ElegirMedida id={u.id} nombre={nombre} unidad={unidad} medida={u.medida} onCambio={(medida) => cambiar(pasarA(u.id, unidad, u, medida))} ancho={106} />
+                    <BotonIcono icono="close" etiqueta={`Quitar ${nombre}`} onPress={() => setUsa(usa.filter((x) => x.id !== u.id))} />
                   </View>
-                  <CampoFila
-                    etiqueta={`Cuánto usaron de ${calculo.nombre(u.id)}, en ${calculo.unidad(u.id)}`}
-                    valor={u.cantidad}
-                    onCambio={(cantidad) => {
-                      limpiar();
-                      setUsa(usa.map((x) => (x.id === u.id ? { ...x, cantidad } : x)));
-                    }}
-                    ancho={86}
-                  />
-                  <Text style={[styles.nota, { width: 46 }]}>{calculo.unidad(u.id)}</Text>
-                  <BotonIcono icono="close" etiqueta={`Quitar ${calculo.nombre(u.id)}`} onPress={() => setUsa(usa.filter((x) => x.id !== u.id))} />
+                  <PesoPieza id={u.id} nombre={nombre} unidad={unidad} escrito={u} onCambio={(pesa) => cambiar({ pesa })} />
                 </View>
               );
             })}
@@ -105,7 +123,7 @@ export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
             titulo="Agregar algo más"
             valor=""
             opciones={[{ id: '', label: 'Agregar algo más' }, ...sueltos.map((id) => ({ id, label: calculo.nombre(id) }))]}
-            onChange={(id) => id && setUsa([...usa, { id, cantidad: '' }])}
+            onChange={(id) => id && setUsa([...usa, { id, cantidad: '', ...medidaUsada(datos, id, calculo.unidad(id), true) }])}
           />
         </Caja>
         <View style={[styles.pila, dosColumnas && { flex: 1 }]}>
@@ -170,7 +188,7 @@ export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
 const styles = StyleSheet.create({
   columnas: { flexDirection: 'row', gap: 18, alignItems: 'flex-start' },
   pila: { gap: 18 },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   linea: { borderTopWidth: 1, borderTopColor: LINEA },
   nota: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   resultado: { flexDirection: 'row', gap: 12 },
