@@ -98,6 +98,7 @@ export function suscribirRellenos(onCambio: () => void): () => void {
 // ---------------------------------------------------------------------------
 // Tablero y promociones (solo la dueña)
 // ---------------------------------------------------------------------------
+// La función devuelve en `ventas` todo lo cobrado; acá se le sacan el envío y la propina.
 export async function getTablero(desde: Date, hasta: Date, por: 'hora' | 'dia'): Promise<NumerosTablero> {
   asegurarConfiguracion();
   const { data, error } = await supabase.rpc('tablero', {
@@ -106,7 +107,9 @@ export async function getTablero(desde: Date, hasta: Date, por: 'hora' | 'dia'):
     p_por: por,
   });
   if (error) throw error;
-  return data as NumerosTablero;
+  const n = data as Omit<NumerosTablero, 'cobrado'>;
+  const sinExtras = (x: { ventas: number; envios: number; propinas: number }) => x.ventas - x.envios - x.propinas;
+  return { ...n, cobrado: n.ventas, ventas: sinExtras(n), serie: n.serie.map((s) => ({ ...s, ventas: sinExtras(s) })) };
 }
 
 export async function getPromociones(): Promise<Promociones> {

@@ -9,6 +9,7 @@ import { ETIQUETA_ESTADO, formatPrice } from '@sabor/utils';
 import { Opcion } from '../../components/piezas';
 import { LINEA, usePagina } from '../../constants/panel';
 import { TarjetaPedido } from '../../components/TarjetaPedido';
+import { TotalCobrado } from '../../components/TotalCobrado';
 import { SelectorFecha, type ModoSelectorFecha, type RangoFechas } from '../../components/SelectorFecha';
 
 type FiltroModo = 'dia' | 'semana' | 'mes' | 'rango';
@@ -131,10 +132,11 @@ export default function Resumen() {
 
   const stats = useMemo(() => {
     const validos = pedidos.filter((p) => !ANULADOS.includes(p.estado));
-    const ventas = validos.reduce((acc, p) => acc + p.total, 0);
+    const ventas = validos.reduce((acc, p) => acc + p.total - p.costoEnvio - p.propina, 0);
     return {
       cantidad: validos.length,
       ventas,
+      envios: validos.reduce((acc, p) => acc + p.costoEnvio, 0),
       propinas: validos.reduce((acc, p) => acc + p.propina, 0),
       ticket: validos.length ? Math.round(ventas / validos.length) : 0,
       entregados: pedidos.filter((p) => p.estado === 'entregado').length,
@@ -278,11 +280,13 @@ export default function Resumen() {
               <Metrica titulo={etiquetaVenta} valor={formatPrice(stats.ventas)} destacada />
               <Metrica titulo="Pedidos" valor={String(stats.cantidad)} />
               <Metrica titulo="Ticket promedio" valor={formatPrice(stats.ticket)} />
+              <Metrica titulo="Envíos" valor={formatPrice(stats.envios)} />
               <Metrica titulo="Propinas" valor={formatPrice(stats.propinas)} />
               <Metrica titulo="Entregados" valor={String(stats.entregados)} />
               <Metrica titulo="Delivery / Retiro" valor={`${stats.delivery} / ${stats.retiro}`} />
               <Metrica titulo="Cancelados" valor={String(stats.anulados)} />
             </View>
+            {stats.cantidad ? <TotalCobrado monto={stats.ventas + stats.envios + stats.propinas} /> : null}
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               <Opcion texto={`Todos (${pedidos.length})`} elegida={filtro === null} onPress={() => setFiltro(null)} />

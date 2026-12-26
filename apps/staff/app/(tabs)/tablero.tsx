@@ -9,6 +9,7 @@ import { cantidadConUnidad, formatPrice, quedaPoco } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
 import { GraficoVentas } from '../../components/GraficoVentas';
+import { TotalCobrado } from '../../components/TotalCobrado';
 import { Enlace, Nivel, Opcion, piezas } from '../../components/piezas';
 import { BIEN, COLORES_GRAFICO, MAL, usePagina } from '../../constants/panel';
 import { useRellenosStore } from '../../stores/useRellenosStore';
@@ -19,6 +20,7 @@ const PERIODOS: { id: Periodo; label: string }[] = [
   { id: 'semana', label: 'Semana' },
   { id: 'mes', label: 'Mes' },
 ];
+const enPedidos = (n: number) => (n === 1 ? '1 pedido' : `${n} pedidos`);
 const diferencia = (n: number) => (n === 0 ? 'Igual' : n > 0 ? `+${n}` : `−${-n}`);
 
 // Solo la dueña: ventas del período contra el anterior a esta misma altura.
@@ -79,15 +81,12 @@ export default function Tablero() {
   const ticket = (n: NumerosTablero) => (n.pedidos ? Math.round(n.ventas / n.pedidos) : 0);
   const topeVendidos = Math.max(1, ...ahora.masVendidos.map((x) => x.cantidad));
   const indicadores: { nombre: string; valor: string; delta?: string | null; nota?: string; destacado?: boolean; menosEsMejor?: boolean }[] = [
-    { nombre: 'Ventas', valor: formatPrice(ahora.ventas), delta: compararCon(ahora.ventas, antes.ventas), destacado: true },
+    { nombre: 'Ventas del local', valor: formatPrice(ahora.ventas), delta: compararCon(ahora.ventas, antes.ventas), destacado: true },
+    { nombre: 'Envíos', valor: formatPrice(ahora.envios), nota: ahora.conEnvio ? `En ${enPedidos(ahora.conEnvio)}, aparte de las ventas` : 'Nadie pagó envío' },
+    { nombre: 'Propinas', valor: formatPrice(ahora.propinas), nota: ahora.conPropina ? `En ${enPedidos(ahora.conPropina)}, aparte de las ventas` : 'Nadie dejó propina' },
     { nombre: 'Pedidos', valor: String(ahora.pedidos), delta: compararCon(ahora.pedidos, antes.pedidos) },
     { nombre: 'Promedio por pedido', valor: formatPrice(ticket(ahora)), delta: compararCon(ticket(ahora), ticket(antes)) },
     { nombre: 'Cancelados', valor: String(ahora.cancelados), delta: diferencia(ahora.cancelados - antes.cancelados), menosEsMejor: true },
-    {
-      nombre: 'Propinas',
-      valor: formatPrice(ahora.propinas),
-      nota: ahora.conPropina ? `En ${ahora.conPropina === 1 ? '1 pedido' : `${ahora.conPropina} pedidos`}, incluidas en Ventas` : 'Nadie dejó propina',
-    },
   ];
 
   return (
@@ -102,9 +101,9 @@ export default function Tablero() {
 
       <View style={[styles.grilla, angosta && { gap: 10 }]}>
         {indicadores.map((k) => (
-          <View key={k.nombre} style={[piezas.tarjeta, styles.indicador, angosta && styles.indicadorAngosto, { flexBasis: dosColumnas ? '16%' : '40%' }]}>
+          <View key={k.nombre} style={[piezas.tarjeta, styles.indicador, angosta && styles.indicadorAngosto, { flexBasis: dosColumnas ? '30%' : '40%' }]}>
             <Text style={piezas.ayuda}>{k.nombre}</Text>
-            <Text style={[styles.valor, (angosta || k.valor.length > 8) && { fontSize: 21 }, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[styles.valor, angosta && { fontSize: 21 }, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
               {k.valor}
             </Text>
             {k.nota ? (
@@ -119,12 +118,13 @@ export default function Tablero() {
           </View>
         ))}
       </View>
+      {ahora.pedidos ? <TotalCobrado monto={ahora.cobrado} /> : null}
 
       <View style={styles.grilla}>
         <GraficoVentas
           key={datos.periodo}
           titulo={datos.periodo === 'hoy' ? 'Ventas por hora' : 'Ventas por día'}
-          serie={armarSerie(datos.periodo, ahora.serie, new Date())}
+          serie={armarSerie(datos.periodo, ahora.serie, pedidosYa.lista, new Date())}
           style={styles.ancha}
         />
         <Caja
@@ -198,7 +198,13 @@ export default function Tablero() {
             <Renglon nombre={pedidosYa.pedidos === 1 ? 'Vendido en 1 pedido' : `Vendido en ${pedidosYa.pedidos} pedidos`} valor={formatPrice(pedidosYa.vendido)} />
             <Renglon nombre="Se quedó PedidosYa" valor={`−${formatPrice(pedidosYa.vendido - pedidosYa.neto)}`} />
             <Renglon nombre="Te deposita PedidosYa" valor={formatPrice(pedidosYa.neto)} />
-            <Renglon nombre="Sumado a las ventas de tu página" valor={formatPrice(ahora.ventas + pedidosYa.neto)} destacado />
+            <View style={styles.totales}>
+              <Renglon nombre="Ventas totales (local y PedidosYa)" valor={formatPrice(ahora.ventas + pedidosYa.vendido)} destacado />
+              <Renglon nombre="Te entra, sin lo que cobra PedidosYa" valor={formatPrice(ahora.ventas + pedidosYa.neto)} />
+              <Text style={piezas.ayuda}>
+                Local {formatPrice(ahora.ventas)} y PedidosYa {formatPrice(pedidosYa.vendido)}. Falta restar la mercadería y los gastos.
+              </Text>
+            </View>
           </>
         )}
       </Caja>
@@ -256,6 +262,7 @@ const styles = StyleSheet.create({
   angosta: { flexGrow: 1, flexBasis: 280 },
   tercio: { flexGrow: 1, flexBasis: 260 },
   renglon: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 21 },
+  totales: { gap: 12, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border },
   barra: { height: 10, minWidth: 2, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: colors.acento },
   reparto: { flexDirection: 'row', gap: 2, height: 28 },
   muestra: { width: 12, height: 12, borderRadius: 3 },

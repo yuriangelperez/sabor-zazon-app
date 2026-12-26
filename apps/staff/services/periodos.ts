@@ -1,4 +1,4 @@
-import type { NumerosTablero } from '@sabor/types';
+import type { NumerosPedidosYa, NumerosTablero } from '@sabor/types';
 
 // Períodos del tablero: hoy, esta semana (desde el lunes) y este mes, cada uno
 // contra el anterior hasta la misma altura (a las 15, los dos cuentan hasta las 15).
@@ -61,43 +61,60 @@ export function compararCon(ahora: number, antes: number): string | null {
   return pct === 0 ? 'Igual' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`;
 }
 
-export interface PuntoSerie {
+export type Canal = 'ambos' | 'local' | 'pedidosya';
+
+interface Montos {
+  ventas: number; // del local: página y app
+  pedidos: number;
+  propinas: number;
+  envios: number;
+  ventasPeya: number;
+  pedidosPeya: number;
+}
+export interface PuntoSerie extends Montos {
   clave: string;
   nombre: string; // "20:00 a 21:00", "Viernes 25"
   eje: string;
-  ventas: number;
-  pedidos: number;
-  propinas: number;
 }
 
-/** Completa con ceros las horas o los días sin ventas. */
-export function armarSerie(periodo: Periodo, serie: NumerosTablero['serie'], ahora: Date): PuntoSerie[] {
-  const de = (clave: string) => serie.find((s) => s.clave === clave) ?? { ventas: 0, pedidos: 0, propinas: 0 };
+/** Junta las ventas del local y las de PedidosYa, con ceros en las horas o los días sin ventas. */
+export function armarSerie(
+  periodo: Periodo,
+  serie: NumerosTablero['serie'],
+  pedidosYa: NumerosPedidosYa['lista'],
+  ahora: Date
+): PuntoSerie[] {
+  const montos = new Map<string, Montos>();
+  const de = (clave: string) => montos.get(clave) ?? { ventas: 0, pedidos: 0, propinas: 0, envios: 0, ventasPeya: 0, pedidosPeya: 0 };
+  for (const { clave, ventas, pedidos, propinas, envios } of serie) montos.set(clave, { ...de(clave), ventas, pedidos, propinas, envios });
+  for (const p of pedidosYa) {
+    if (p.cancelado) continue;
+    const fecha = new Date(p.fecha);
+    const clave = periodo === 'hoy' ? String(fecha.getHours()) : claveDia(fecha);
+    const m = de(clave);
+    montos.set(clave, { ...m, ventasPeya: m.ventasPeya + p.vendido, pedidosPeya: m.pedidosPeya + 1 });
+  }
+  if (montos.size === 0) return [];
 
   if (periodo === 'hoy') {
-    const horas = serie.map((s) => Number(s.clave));
-    if (horas.length === 0) return [];
+    const horas = [...montos.keys()].map(Number);
     const primera = Math.min(...horas);
     const ultima = Math.max(...horas, ahora.getHours());
     return Array.from({ length: ultima - primera + 1 }, (_, i) => {
       const h = primera + i;
-      const { ventas, pedidos, propinas } = de(String(h));
-      return { clave: String(h), nombre: `${h}:00 a ${h + 1}:00`, eje: String(h), ventas, pedidos, propinas };
+      return { clave: String(h), nombre: `${h}:00 a ${h + 1}:00`, eje: String(h), ...de(String(h)) };
     });
   }
 
   const puntos: PuntoSerie[] = [];
   for (let d = inicio(periodo, ahora); d <= ahora; d = sumarDias(d, 1)) {
-    const { ventas, pedidos, propinas } = de(claveDia(d));
     const n = d.getDate();
     puntos.push({
       clave: claveDia(d),
       nombre: `${mayuscula(DIAS[d.getDay()])} ${n}`,
       eje: periodo === 'semana' ? DIAS[d.getDay()].slice(0, 3) : n === 1 || n % 5 === 0 ? String(n) : '',
-      ventas,
-      pedidos,
-      propinas,
+      ...de(claveDia(d)),
     });
   }
-  return puntos.some((p) => p.pedidos > 0) ? puntos : [];
+  return puntos;
 }
