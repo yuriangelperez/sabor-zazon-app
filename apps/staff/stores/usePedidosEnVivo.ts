@@ -12,6 +12,7 @@ const sonidoNuevoPedido = require('../assets/sonidos/nuevo_pedido.mp3');
 const REPETIR_MS = 5000; // suena hasta que alguien abre el pedido
 
 let reproducir: () => void = () => {};
+let callar: () => void = () => {};
 /** El sonido de pedido nuevo, una vez (botón "Probar"). */
 export const probarSonido = () => reproducir();
 
@@ -58,7 +59,12 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
   // Cambio optimista: se ve al instante y se revierte si falla.
   cambiarEstado: async (id, estado) => {
     const anteriores = get().pedidos;
-    set({ pedidos: anteriores.map((p) => (p.id === id ? { ...p, estado } : p)) });
+    // Al aceptarlo deja de sonar en el momento, sin esperar a la base.
+    const atendido = anteriores.some((p) => p.id === id && p.numero === get().ultimoNuevo);
+    set({
+      pedidos: anteriores.map((p) => (p.id === id ? { ...p, estado } : p)),
+      ...(atendido ? { ultimoNuevo: null } : {}),
+    });
     try {
       await cambiarEstadoPedido(id, estado);
       await get().cargar();
@@ -98,8 +104,16 @@ export function usePedidosEnVivo() {
         // En la web el navegador puede bloquear el sonido hasta que se toque la pantalla.
       }
     };
+    callar = () => {
+      try {
+        reproductor.pause();
+      } catch {
+        // El reproductor ya no está (se cerró la pantalla).
+      }
+    };
     return () => {
       reproducir = () => {};
+      callar = () => {};
     };
   }, [reproductor]);
 
@@ -107,7 +121,10 @@ export function usePedidosEnVivo() {
     if (sonando == null || !conSonido) return;
     reproducir();
     const repetir = setInterval(() => reproducir(), REPETIR_MS);
-    return () => clearInterval(repetir);
+    return () => {
+      clearInterval(repetir);
+      callar(); // el sonido dura casi 8 segundos: se corta, no se deja terminar
+    };
   }, [sonando, conSonido]);
 
   useEffect(() => {
