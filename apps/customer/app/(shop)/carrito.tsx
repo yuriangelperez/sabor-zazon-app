@@ -8,6 +8,7 @@ import { Button, colors, fuenteImagen, QuantityStepper, radii, spacing, Text, ty
 import { formatPrice } from '@sabor/utils';
 
 import { ANCHO_MAXIMO, Contenedor } from '../../components/Contenedor';
+import { InvitarApp } from '../../components/InvitarApp';
 import { selectSubtotal, useCarritoStore } from '../../stores/useCarritoStore';
 
 // RF-05: gestión del carrito.
@@ -35,10 +36,13 @@ export default function Carrito() {
         renderItem={({ item }) => <FilaCarrito item={item} />}
         contentContainerStyle={styles.lista}
         ListFooterComponent={
-          <Pressable onPress={() => router.push('/menu')} style={styles.seguir}>
-            <Ionicons name="add-circle-outline" size={20} color={colors.acento} />
-            <Text style={styles.seguirTexto}>Agregar más productos</Text>
-          </Pressable>
+          <>
+            <Pressable onPress={() => router.push('/menu')} style={styles.seguir}>
+              <Ionicons name="add-circle-outline" size={20} color={colors.acento} />
+              <Text style={styles.seguirTexto}>Agregar más productos</Text>
+            </Pressable>
+            <InvitarApp momento="carrito" />
+          </>
         }
       />
 

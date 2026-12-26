@@ -10,6 +10,7 @@ import { empanadasDelPedido, ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPa
 
 import { Contenedor } from '../../../components/Contenedor';
 import { GuiaEmpanadas } from '../../../components/GuiaEmpanadas';
+import { InvitarApp } from '../../../components/InvitarApp';
 import { PagoTransferencia } from '../../../components/PagoTransferencia';
 import { PedirAvisos } from '../../../components/PedirAvisos';
 import { LOCAL, whatsappUrl } from '../../../constants/local';
@@ -212,6 +213,8 @@ export default function SeguimientoPedidoPantalla() {
               })}
             </View>
           ) : null}
+
+          {!cancelado && !sinPagar && !sinTransferir ? <InvitarApp momento="pedido" /> : null}
 
           {empanadas.length && !cancelado && !sinPagar && !sinTransferir ? (
             <View style={styles.tarjeta}>
