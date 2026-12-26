@@ -56,9 +56,17 @@ export async function guardarTarifaEnvio(tarifa: TarifaEnvio): Promise<void> {
 // Busca la dirección en OpenStreetMap (Edge Function `cotizar-envio`) y
 // devuelve la distancia por calle y el costo. Con `ubicacion` (el pin que
 // marcó el cliente en el mapa) mide desde ahí en vez de buscar el texto.
-export async function cotizarEnvio(direccion: string, ubicacion?: Punto): Promise<CotizacionEnvio> {
+// Con `ubicacionDeLaDireccion`, `ubicacion` no es un pin sino el punto donde el
+// celular (Google, en Android) encontró la dirección escrita.
+export async function cotizarEnvio(
+  direccion: string,
+  ubicacion?: Punto,
+  opciones?: { ubicacionDeLaDireccion?: boolean }
+): Promise<CotizacionEnvio> {
   asegurarConfiguracion();
-  const { data, error } = await supabase.functions.invoke('cotizar-envio', { body: { direccion, ubicacion } });
+  const { data, error } = await supabase.functions.invoke('cotizar-envio', {
+    body: { direccion, ubicacion, ubicacionDeLaDireccion: opciones?.ubicacionDeLaDireccion === true },
+  });
   if (error) {
     // El mensaje en castellano viene en el cuerpo de la respuesta.
     const detalle = await (error as { context?: Response }).context?.json?.().catch(() => null);

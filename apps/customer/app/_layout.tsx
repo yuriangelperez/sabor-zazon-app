@@ -1,12 +1,11 @@
 import { View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { colors, EncabezadoBandera, useFuentesSabor } from '@sabor/ui';
+import { colors, useFuentesSabor } from '@sabor/ui';
 
-import { BotonCarrito } from '../components/BotonCarrito';
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
-
-const logo = require('../assets/images/branding/logo.png');
+import { BotonPedido } from '../components/BotonPedido';
+import { Encabezado } from '../components/Encabezado';
 
 const HOME = 'index';
 const CARRITO = '(shop)/carrito';
@@ -29,22 +28,17 @@ export default function RootLayout() {
           header: ({ options, back, navigation, route }) => {
             // Si se entró directo por un link (ej. desde la landing a un
             // producto) no hay historial: "volver" lleva al home.
-            const onVolver = back
-              ? navigation.goBack
-              : route.name !== HOME
-                ? () => router.replace('/')
-                : undefined;
+            const onVolver = back ? navigation.goBack : () => router.replace('/');
 
             return (
-              <EncabezadoBandera
+              <Encabezado
                 titulo={options.title}
-                logo={onVolver ? undefined : logo}
                 onVolver={onVolver}
                 derecha={
                   SIN_CARRITO.includes(route.name) ? undefined : (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <BotonMisPedidos />
-                      <BotonCarrito />
+                      <BotonPedido />
                     </View>
                   )
                 }
@@ -53,7 +47,7 @@ export default function RootLayout() {
           },
         }}
       >
-        <Stack.Screen name={HOME} options={{ title: 'Sabor y Sazón' }} />
+        <Stack.Screen name={HOME} options={{ title: 'Sabor y Sazón', headerShown: false }} />
         <Stack.Screen name="(shop)/menu/index" options={{ title: 'Menú' }} />
         <Stack.Screen name="(shop)/producto/[id]" options={{ title: '' }} />
         <Stack.Screen name={CARRITO} options={{ title: 'Tu pedido' }} />

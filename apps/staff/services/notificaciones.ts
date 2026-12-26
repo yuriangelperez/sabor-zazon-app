@@ -84,7 +84,7 @@ export function avisarEnEscritorio(numero: number) {
   try {
     const aviso = new N(`¡Nuevo pedido ${numeroPedido(numero)}!`, {
       body: 'Tocá para abrir los pedidos.',
-      icon: '/favicon.png',
+      icon: `${process.env.EXPO_BASE_URL ?? ''}/favicon.ico`,
       tag: `pedido-${numero}`,
       requireInteraction: true,
       silent: false,

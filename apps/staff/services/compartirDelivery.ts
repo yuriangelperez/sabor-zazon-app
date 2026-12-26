@@ -1,17 +1,17 @@
 import { Linking, Platform, Share } from 'react-native';
 import type { Pedido } from '@sabor/types';
-import { consultaCompleta, urlGoogleMaps } from '@sabor/ui';
+import { direccionExactaPedido, urlGoogleMaps } from '@sabor/ui';
 import { enlaceWhatsApp } from '@sabor/utils';
 
 import { CONTEXTO_MAPA } from '../constants/mapa';
 
 /**
- * Lo que se busca en Google Maps: si el cliente marcó el pin, la dirección donde quedó
- * (legible y exacta); si no, la dirección que escribió con la ciudad.
+ * Lo que se busca en Google Maps: calle + altura + localidad, sin paréntesis ni
+ * indicaciones (ver direccionExactaPedido). Siempre por el nombre que escribió el
+ * cliente, aunque haya marcado un pin: el mapa puede llamar distinto a esa calle.
  */
 export function consultaMapaPedido(pedido: Pedido) {
-  const marcada = pedido.ubicacionMarcada && pedido.direccionMapa ? pedido.direccionMapa.replace(' (marcado en el mapa)', '').trim() : '';
-  return marcada || consultaCompleta(pedido.direccionEntrega ?? '', CONTEXTO_MAPA);
+  return direccionExactaPedido(pedido, CONTEXTO_MAPA);
 }
 
 /** Texto para el repartidor: cliente, celular, dirección escrita, link de Google Maps y observaciones. */

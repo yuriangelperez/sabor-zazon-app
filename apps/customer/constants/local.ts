@@ -10,6 +10,12 @@ export const LOCAL = {
   // Dirección para ubicar el local en el mapa de la app. Si conocés las coordenadas exactas,
   // cargalas en `coordenadas` y no se busca la dirección.
   direccionMapa: 'San Ignacio 663, Manuel Alberti, Pilar, Buenos Aires, Argentina',
+  // Se agrega a la dirección que encontró el mapa al abrirla en Google Maps,
+  // así no la confunde con otra calle igual de otra provincia (hay un Pilar en Córdoba).
+  contextoGoogle: 'Buenos Aires, Argentina',
+  // Únicas localidades con delivery: el checkout no deja pedir delivery a otra
+  // (con "Otra" ofrece retirar en el local).
+  localidadesDelivery: ['Manuel Alberti', 'Del Viso', 'Tortuguitas'],
   coordenadas: null as { latitud: number; longitud: number } | null,
   horario: { apertura: '10:00', cierre: '22:00' } satisfies HorarioLocal,
   diasAtencion: 'Lunes a Domingo',

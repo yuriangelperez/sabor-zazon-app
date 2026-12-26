@@ -7,7 +7,7 @@ import type { CategoriaBase, CategoriaMomento, Producto, Relleno } from '@sabor/
 import { acentoAlpha, Button, Chip, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
 import { CATEGORIAS_BASE, CATEGORIAS_MOMENTO, filtrarProductos, FILTROS_VACIOS, type FiltrosMenu, RELLENOS, SECCIONES_MENU } from '@sabor/utils';
 
-import { CartBar } from '../../../components/CartBar';
+import { CarritoFlotante } from '../../../components/CarritoFlotante';
 import { ANCHO_MAXIMO, Contenedor } from '../../../components/Contenedor';
 import { EstadoLocalBanner } from '../../../components/EstadoLocalBanner';
 import { PedidoEnCursoBanner } from '../../../components/PedidoEnCursoBanner';
@@ -160,7 +160,7 @@ export default function Menu() {
         />
       )}
 
-      <CartBar />
+      <CarritoFlotante />
     </View>
   );
 }

@@ -5,12 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { METODOS_MERCADO_PAGO, type CotizacionEnvio, type MetodoEntrega, type MetodoPago, type Punto } from '@sabor/types';
 import { cotizarEnvio, crearPedido, mensajeError, ubicarAproximado } from '@sabor/api-client';
-import { acentoAlpha, Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { abrirDireccionEnMapa, acentoAlpha, geocodificarEnCelular, Button, Chip, colors, consultaCompleta, radii, spacing, Text, TextInput } from '@sabor/ui';
 import { formatPrice } from '@sabor/utils';
 
 import { Contenedor } from '../../components/Contenedor';
 import { EstadoLocalBanner } from '../../components/EstadoLocalBanner';
 import { MapaUbicacion } from '../../components/mapa/MapaUbicacion';
+import { VistaPreviaDireccion } from '../../components/mapa/VistaPreviaDireccion';
+import { LOCAL } from '../../constants/local';
 import { TerminosModal } from '../../components/TerminosModal';
 import { useLocal } from '../../hooks/useLocal';
 import { abrirPagoMercadoPago } from '../../hooks/usePagoMercadoPago';
@@ -37,6 +39,14 @@ export default function Checkout() {
   const [nombre, setNombre] = useState(datosGuardados.nombre);
   const [celular, setCelular] = useState(datosGuardados.celular);
   const [entrega, setEntrega] = useState<MetodoEntrega>('retiro_local');
+  // La dirección se pide en partes (calle, altura y localidad) para que llegue
+  // bien escrita: "Adolfo Alsina" sin altura o con indicaciones entre
+  // paréntesis no la encuentra ningún mapa. `direccion` es la unión de las tres.
+  const [calle, setCalle] = useState('');
+  const [altura, setAltura] = useState('');
+  const [localidad, setLocalidad] = useState('');
+  const [otraLocalidad, setOtraLocalidad] = useState(false);
+  const [sinNumero, setSinNumero] = useState(false);
   const [direccion, setDireccion] = useState('');
   const [detalleDireccion, setDetalleDireccion] = useState('');
   const [cotizacion, setCotizacion] = useState<CotizacionEnvio | null>(null);
@@ -53,6 +63,9 @@ export default function Checkout() {
     null
   );
   const direccionAlAbrirMapa = useRef('');
+  // Último punto encontrado: la vista previa (OpenStreetMap) lo sigue
+  // mostrando mientras busca la dirección nueva, así no parpadea al escribir.
+  const [vistaPrevia, setVistaPrevia] = useState<Punto | null>(null);
   // Última dirección (+ pin) pedida o ya cotizada: evita pedirla dos veces
   // cuando el blur del campo y el botón llegan juntos.
   const consultaEnCurso = useRef('');
@@ -70,8 +83,27 @@ export default function Checkout() {
     if (sinDelivery) setEntrega('retiro_local');
   }, [sinDelivery]);
 
+  const cambiarPartes = (cambios: Partial<{ calle: string; altura: string; localidad: string; sinNumero: boolean }>) => {
+    const p = { calle, altura, localidad, sinNumero, ...cambios };
+    if (cambios.calle !== undefined) setCalle(p.calle);
+    if (cambios.altura !== undefined) setAltura(p.altura);
+    if (cambios.localidad !== undefined) setLocalidad(p.localidad);
+    if (cambios.sinNumero !== undefined) setSinNumero(p.sinNumero);
+    cambiarDireccion(unirDireccion(p.calle, p.sinNumero ? '' : p.altura, p.localidad));
+  };
+
+  // Si escribió "Adolfo Alsina 3048" en la calle, la altura pasa a su campo.
+  const ordenarCalle = () => {
+    const m = calle.trim().match(/^(\D{3,}?)\s+(\d{1,5})\b(.*)$/);
+    if (m && !altura) {
+      cambiarPartes({ calle: limpiarCalle(m[1]), altura: m[2], sinNumero: false });
+      if (m[3].trim()) setDetalleDireccion((d) => [d, m[3].replace(/^[\s,.;-]+/, '').trim()].filter(Boolean).join(', '));
+    }
+  };
+
   const cambiarDireccion = (valor: string) => {
     setDireccion(valor);
+    if (!valor.trim()) setVistaPrevia(null);
     consultaEnCurso.current = '';
     setPinElegido(null);
     setCotizacion(null);
@@ -88,12 +120,25 @@ export default function Checkout() {
     setCotizando(true);
     setErrorEnvio(null);
     try {
-      const nueva = await cotizarEnvio(buscada, pin ?? undefined);
+      // En el celular, primero el buscador del teléfono (en Android, Google):
+      // encuentra la altura exacta donde OpenStreetMap solo tiene la calle.
+      // En web, o si no la encuentra, la busca la función como siempre.
+      let punto = pin;
+      let deLaDireccion = false;
+      if (!pin && Platform.OS !== 'web') {
+        const enCelular = await geocodificarEnCelular(consultaCompleta(buscada, LOCAL.contextoGoogle));
+        if (enCelular) {
+          punto = { lat: enCelular.latitud, lng: enCelular.longitud };
+          deLaDireccion = true;
+        }
+      }
+      const nueva = await cotizarEnvio(buscada, punto ?? undefined, deLaDireccion ? { ubicacionDeLaDireccion: true } : undefined);
       // Si mientras tanto la cambió, esta respuesta ya no sirve.
       if (consultaEnCurso.current === consulta) setCotizacion(nueva);
     } catch (err) {
       if (consultaEnCurso.current === consulta) {
         consultaEnCurso.current = ''; // para poder reintentar
+        setVistaPrevia(null); // el punto anterior ya no es esta dirección
         setErrorEnvio(mensajeError(err, 'No pudimos calcular el envío.'));
       }
     } finally {
@@ -124,30 +169,51 @@ export default function Checkout() {
     }
   };
 
-  // Con el mapa abierto, si cambia la dirección se busca sola apenas deja de
-  // escribir, sin cerrar el mapa.
+  // La dirección se busca sola apenas deja de escribir (como en newyou-app):
+  // así la vista previa del mapa y el costo del envío aparecen sin tocar
+  // nada. Sin el mapa abierto espera a que tenga calle y altura, para no
+  // buscar "Iri" o "Irigoyen" a medias; con el mapa abierto busca igual.
   const mapaAbierto = mapa != null;
+  const calleValida = /[a-zñáéíóú]{3,}/i.test(calle);
+  const datosCompletos = calleValida && (sinNumero || altura.length > 0) && localidad.trim().length >= 3;
+  const debeBuscarSola =
+    entrega === 'delivery' &&
+    !pinElegido &&
+    !(mapaAbierto && direccion === direccionAlAbrirMapa.current) &&
+    (datosCompletos || (mapaAbierto && direccion.trim().length >= 4));
   useEffect(() => {
-    if (!mapaAbierto || !direccion.trim() || direccion === direccionAlAbrirMapa.current) return;
+    if (!debeBuscarSola) return;
     const espera = setTimeout(() => void calcularEnvio(null), 900);
     return () => clearTimeout(espera);
-  }, [direccion, mapaAbierto]);
+  }, [direccion, debeBuscarSola]);
 
-  // Desde que empieza a escribir hasta que llega el resultado.
-  const buscandoEnMapa =
-    cotizando ||
-    (mapaAbierto && !cotizacion && !errorEnvio && !!direccion.trim() && direccion !== direccionAlAbrirMapa.current);
+  // Desde que deja de escribir hasta que llega el resultado.
+  const buscandoDireccion = cotizando || (debeBuscarSola && !cotizacion && !errorEnvio);
 
   // Y cuando la encuentra, el mapa y el pin van a la dirección nueva.
   useEffect(() => {
     const ubicacion = cotizacion?.ubicacion;
+    if (ubicacion) setVistaPrevia(ubicacion);
     if (ubicacion && !pinElegido) setMapa((actual) => actual && { ...actual, pin: ubicacion, irA: ubicacion, aviso: null });
   }, [cotizacion]);
+
+  // "Ver en Maps": la dirección completa que armó el cliente (calle, altura y
+  // localidad, con la provincia para que Google no la confunda), también si
+  // marcó un pin. No la que encontró OpenStreetMap: en la zona casi no tiene
+  // alturas cargadas y a veces le da otro nombre a la calle.
+  const direccionExacta = consultaCompleta(direccion, LOCAL.contextoGoogle) || null;
+  // Escribió la altura pero el mapa solo encontró la calle: el punto puede
+  // quedar a cuadras de la casa.
+  const sinAlturaExacta =
+    !!cotizacion && !pinElegido && /\d/.test(direccion.split(',')[0]) && !/\d/.test(cotizacion.direccion);
+
+  // Sin numeración en la calle, la única forma de ubicar la casa es el pin.
+  const faltaPin = entrega === 'delivery' && sinNumero && !pinElegido;
 
   const usarPin = () => {
     if (!mapa) return;
     if (!direccion.trim()) {
-      setMapa({ ...mapa, aviso: 'Escribí también tu dirección arriba: es la que ve el repartidor.' });
+      setMapa({ ...mapa, aviso: 'Completá también la calle y la localidad arriba: es lo que ve el repartidor.' });
       return;
     }
     // No movió el pin de la dirección encontrada: queda esa (con su nombre).
@@ -171,12 +237,16 @@ export default function Checkout() {
     const f: string[] = [];
     if (!nombre.trim()) f.push('tu nombre');
     if (celular.replace(/\D/g, '').length < 8) f.push('un celular válido');
-    if (entrega === 'delivery' && !direccion.trim()) f.push('la dirección');
-    else if (entrega === 'delivery' && !cotizacion) f.push('calcular el envío');
+    if (entrega === 'delivery' && !calleValida) f.push('la calle');
+    if (entrega === 'delivery' && !sinNumero && !altura) f.push('la altura');
+    if (entrega === 'delivery' && otraLocalidad) f.push('una localidad con delivery (o retirar en el local)');
+    else if (entrega === 'delivery' && localidad.trim().length < 3) f.push('la localidad');
+    if (entrega === 'delivery' && datosCompletos && faltaPin) f.push('marcar tu casa en el mapa');
+    else if (entrega === 'delivery' && datosCompletos && !cotizacion) f.push('calcular el envío');
     if (!pago) f.push('el método de pago');
     if (!terminos) f.push('aceptar los términos');
     return f;
-  }, [nombre, celular, entrega, direccion, cotizacion, pago, terminos]);
+  }, [nombre, celular, entrega, otraLocalidad, calleValida, altura, sinNumero, localidad, datosCompletos, faltaPin, cotizacion, pago, terminos]);
 
   if (items.length === 0) {
     return (
@@ -291,14 +361,97 @@ export default function Checkout() {
             ) : (
               <>
                 <Campo
-                  etiqueta="Dirección (calle, altura y localidad)"
-                  valor={direccion}
-                  onChange={cambiarDireccion}
-                  onBlur={() => void calcularEnvio()}
-                  error={mostrarError(!direccion.trim())}
-                  placeholder="Ej: Irigoyen 1234, Pilar"
+                  etiqueta="Calle"
+                  valor={calle}
+                  onChange={(v) => cambiarPartes({ calle: v.replace(/[()[\]{}"]/g, '').replace(/,/g, ' ') })}
+                  onBlur={ordenarCalle}
+                  error={mostrarError(!calleValida)}
+                  placeholder="Ej: San Ignacio"
                   autoComplete="street-address"
                 />
+                <View style={styles.opcionesFila}>
+                  <View style={{ flex: 1 }}>
+                    <Campo
+                      etiqueta="Altura"
+                      valor={sinNumero ? '' : altura}
+                      onChange={(v) => cambiarPartes({ altura: v.replace(/\D/g, '').slice(0, 5) })}
+                      onBlur={() => void calcularEnvio()}
+                      error={mostrarError(!sinNumero && !altura)}
+                      placeholder={sinNumero ? 'S/N' : 'Ej: 663'}
+                      teclado="number-pad"
+                      deshabilitado={sinNumero}
+                    />
+                  </View>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: sinNumero }}
+                    onPress={() => cambiarPartes({ sinNumero: !sinNumero })}
+                    style={styles.sinNumero}
+                  >
+                    <View style={[styles.check, sinNumero && styles.checkActivo]}>
+                      {sinNumero ? <Ionicons name="checkmark" size={16} color={colors.sobreAcento} /> : null}
+                    </View>
+                    <Text style={styles.avisoTexto}>Mi calle no tiene numeración</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.campo}>
+                  <Text style={styles.etiqueta}>Localidad</Text>
+                  <View style={styles.chips}>
+                    {LOCAL.localidadesDelivery.map((l) => (
+                      <Chip
+                        key={l}
+                        label={l}
+                        selected={!otraLocalidad && localidad === l}
+                        onPress={() => {
+                          setOtraLocalidad(false);
+                          cambiarPartes({ localidad: l });
+                        }}
+                      />
+                    ))}
+                    <Chip
+                      label="Otra"
+                      selected={otraLocalidad}
+                      onPress={() => {
+                        setOtraLocalidad(true);
+                        cambiarPartes({ localidad: '' });
+                      }}
+                    />
+                  </View>
+                  {otraLocalidad ? (
+                    <View style={styles.campo}>
+                      <Text style={styles.textoError}>
+                        Por ahora solo hacemos delivery a {LOCAL.localidadesDelivery.join(', ')}. Podés retirar tu pedido en el local.
+                      </Text>
+                      <Button
+                        label="Retirar en el local"
+                        variante="contorno"
+                        onPress={() => {
+                          setOtraLocalidad(false);
+                          setEntrega('retiro_local');
+                        }}
+                      />
+                    </View>
+                  ) : null}
+                  {!otraLocalidad && mostrarError(localidad.trim().length < 3) ? <Text style={styles.textoError}>Elegí tu localidad</Text> : null}
+                </View>
+                {sinNumero && !pinElegido && datosCompletos ? (
+                  <View style={styles.campo}>
+                    <Text style={mostrarError(true) ? styles.textoError : styles.ayuda}>
+                      Sin numeración necesitamos que marques tu casa en el mapa.
+                    </Text>
+                    {!mapa ? (
+                      <Button
+                        label={abriendoMapa ? 'Abriendo el mapa…' : 'Marcar mi casa en el mapa'}
+                        variante="contorno"
+                        disabled={abriendoMapa}
+                        onPress={() => void abrirMapa()}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+                {!mapa ? (
+                  <VistaPreviaDireccion punto={vistaPrevia} direccionExacta={direccionExacta} buscando={buscandoDireccion} />
+                ) : null}
                 {mapa ? (
                   <View style={styles.campo}>
                     <Text style={styles.ayuda}>
@@ -319,7 +472,7 @@ export default function Checkout() {
                         )
                       }
                     />
-                    {buscandoEnMapa ? (
+                    {buscandoDireccion ? (
                       <View style={styles.aviso}>
                         <ActivityIndicator color={colors.acento} />
                         <Text style={styles.avisoTexto}>Buscando la dirección…</Text>
@@ -332,6 +485,14 @@ export default function Checkout() {
                       </Text>
                     ) : null}
                     {mapa.aviso ? <Text style={styles.textoError}>{mapa.aviso}</Text> : null}
+                    <Button
+                      label="Ver en Maps"
+                      variante="contorno"
+                      disabled={!direccionExacta}
+                      onPress={() => direccionExacta && void abrirDireccionEnMapa(direccionExacta)}
+                      icono={<Ionicons name="map-outline" size={18} color={colors.acento} />}
+                      style={{ paddingVertical: 10 }}
+                    />
                     <View style={styles.opcionesFila}>
                       <Button label="Cancelar" variante="contorno" onPress={() => setMapa(null)} style={{ flex: 1 }} />
                       <Button label="Usar esta ubicación" onPress={usarPin} style={{ flex: 1 }} />
@@ -341,10 +502,19 @@ export default function Checkout() {
                   <View style={styles.cotizacion}>
                     <Ionicons name="location" size={18} color={colors.acento} />
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={styles.cotizacionDireccion}>{cotizacion.direccion}</Text>
+                      {/* Siempre lo que escribió: lo que hay en el pin puede tener otro nombre en el mapa
+                          (ej. OpenStreetMap llama "French" a un tramo de Adolfo Alsina). */}
+                      <Text style={styles.cotizacionDireccion}>{direccion}</Text>
+                      {pinElegido ? <Text style={styles.ayuda}>📍 Ubicación marcada en el mapa</Text> : null}
                       <Text style={styles.ayuda}>
                         {kmTexto(cotizacion.distanciaKm)} km del local · envío {formatPrice(cotizacion.costo)}.
                       </Text>
+                      {sinAlturaExacta ? (
+                        <Text style={styles.textoError}>
+                          El mapa no tiene cargada esa altura y ubicó solo la calle: el punto puede estar a unas cuadras. Tocá
+                          "Ver en Maps" para comprobarla y, si no es ahí, marcá tu casa.
+                        </Text>
+                      ) : null}
                       <Text style={styles.enlace} onPress={() => void abrirMapa()} accessibilityRole="button">
                         {pinElegido ? 'Mover el pin en el mapa' : '¿No es ahí? Marcá tu casa en el mapa'}
                       </Text>
@@ -355,13 +525,13 @@ export default function Checkout() {
                     <Button
                       label={cotizando ? 'Calculando…' : 'Calcular envío'}
                       variante="contorno"
-                      disabled={!direccion.trim() || cotizando}
+                      disabled={!datosCompletos || cotizando}
                       onPress={() => void calcularEnvio()}
                       icono={cotizando ? <ActivityIndicator color={colors.acento} /> : undefined}
                     />
                     {errorEnvio ? (
                       <Text style={styles.textoError}>{errorEnvio}</Text>
-                    ) : mostrarError(!!direccion.trim()) ? (
+                    ) : mostrarError(datosCompletos) ? (
                       <Text style={styles.textoError}>Calculá el envío para continuar</Text>
                     ) : null}
                     {puedeAbrirMapa ? (
@@ -384,8 +554,9 @@ export default function Checkout() {
                   etiqueta="Piso, depto, lote o timbre (opcional)"
                   valor={detalleDireccion}
                   onChange={setDetalleDireccion}
-                  placeholder="Ej: 3° B"
+                  placeholder="Ej: 3° B, lote 12, portón verde"
                 />
+                <Text style={styles.ayuda}>La calle y la altura van arriba: acá solo lo que ayuda a encontrar la puerta.</Text>
               </>
             )}
           </Seccion>
@@ -519,6 +690,16 @@ export default function Checkout() {
 
 const kmTexto = (km: number) => km.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
+// "  adolfo   alsina " → "adolfo alsina"
+const limpiarCalle = (texto: string) => texto.replace(/\s+/g, ' ').trim();
+
+// Calle + altura + localidad → "Adolfo Alsina 3048, Manuel Alberti": lo que se
+// busca en el mapa y lo que ve recepción.
+const unirDireccion = (calle: string, altura: string, localidad: string) => {
+  const principal = [limpiarCalle(calle), altura].filter(Boolean).join(' ');
+  return principal ? [principal, localidad.trim()].filter(Boolean).join(', ') : '';
+};
+
 function Seccion({ titulo, icono, children }: { titulo: string; icono: keyof typeof Ionicons.glyphMap; children: ReactNode }) {
   return (
     <View style={styles.seccion}>
@@ -540,6 +721,7 @@ function Campo({
   placeholder,
   teclado,
   autoComplete,
+  deshabilitado,
 }: {
   etiqueta: string;
   valor: string;
@@ -547,7 +729,8 @@ function Campo({
   onBlur?: () => void;
   error?: boolean;
   placeholder?: string;
-  teclado?: 'phone-pad';
+  teclado?: 'phone-pad' | 'number-pad';
+  deshabilitado?: boolean;
   autoComplete?: 'name' | 'tel' | 'street-address';
 }) {
   return (
@@ -561,7 +744,8 @@ function Campo({
         placeholderTextColor={colors.textMuted}
         keyboardType={teclado}
         autoComplete={autoComplete}
-        style={[styles.input, error && styles.inputError]}
+        editable={!deshabilitado}
+        style={[styles.input, error && styles.inputError, deshabilitado && { opacity: 0.5 }]}
       />
       {error ? <Text style={styles.textoError}>Completá este dato</Text> : null}
     </View>
@@ -636,6 +820,8 @@ const styles = StyleSheet.create({
   seccionTitulo: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
 
   campo: { gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sinNumero: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: 22 },
   etiqueta: { color: colors.textSecondary, fontSize: 13, fontWeight: '500' },
   input: {
     minHeight: 46,

@@ -92,17 +92,25 @@ Para cambiar el menú inicial: editar `supabase/catalogo-inicial.ts` y correr
 
 ### Web (Vercel)
 
-Un proyecto de Vercel por app, todos desde este repo:
+Todo vive en un solo dominio, con un único proyecto de Vercel:
 
-| Proyecto | Root Directory | Configuración |
-|---|---|---|
-| Landing | `apps/landing` | Framework "Other", sin build |
-| Pedidos | `apps/customer` | la toma de `apps/customer/vercel.json` |
-| Recepción | `apps/staff` | la toma de `apps/staff/vercel.json` |
+| Dirección | Qué es |
+|---|---|
+| `https://saborysazon.xyz` | la página y los pedidos (`apps/customer`) |
+| `https://saborysazon.xyz/panel` | el panel del local (`apps/staff`) |
 
-En pedidos y recepción cargá en **Settings → Environment Variables**
-`EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY` (el `.env` no se sube).
-Después poné la URL de pedidos en `apps/landing/config.js` (`URL_PEDIDOS`).
+1. Vercel → proyecto → **Settings → General → Root Directory**: vacío (la raíz
+   del repo). El resto lo toma de `vercel.json`, que corre `npm run build:web` y
+   arma las dos apps juntas en `dist/`.
+2. **Settings → Environment Variables**: `EXPO_PUBLIC_SUPABASE_URL` y
+   `EXPO_PUBLIC_SUPABASE_ANON_KEY` (el `.env` no se sube).
+3. **Settings → Domains**: agregar `saborysazon.xyz` y cargar en el proveedor
+   del dominio los registros DNS que muestra Vercel.
+4. Supabase → Edge Functions → **Secrets**: `APP_URL` = `https://saborysazon.xyz`
+   (a dónde vuelve el cliente después de pagar en Mercado Pago).
+
+`apps/landing` es la portada anterior: la reemplaza la página de inicio de
+`apps/customer`.
 
 ### App instalable (EAS Build)
 
@@ -153,7 +161,7 @@ en la app.
    En **Credenciales** copiá el **Access Token** (primero el de prueba).
 3. Supabase → Edge Functions → **Secrets** → agregar:
    - `MP_ACCESS_TOKEN` = el Access Token
-   - `APP_URL` = `https://sabor-zazon-app-rr3c.vercel.app`
+   - `APP_URL` = `https://saborysazon.xyz`
 4. Subir las funciones (desde la raíz del repo):
    ```bash
    npx supabase login

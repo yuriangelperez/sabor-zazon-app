@@ -13,6 +13,8 @@ interface VerEnMapaProps {
   contexto?: string;
   /** Coordenadas ya conocidas: se usan directo, sin buscar la dirección. */
   coordenadas?: { latitud: number; longitud: number } | null;
+  /** Punto a mostrar si la búsqueda no encuentra la dirección (ej. el que guardó el pedido, aunque sea aproximado). */
+  coordenadasRespaldo?: { latitud: number; longitud: number } | null;
   /** Texto exacto para "Abrir en Google Maps" (si no, se usa la dirección con su contexto). */
   direccionGoogle?: string;
   /** Muestra el mapa abierto desde el principio. */
@@ -28,7 +30,7 @@ const ESPERA_MS = 700;
  * "Ver en el mapa": el mapa de OpenStreetMap se arma buscando la dirección escrita,
  * y "Abrir en Google Maps" abre Google Maps con esa misma dirección en texto.
  */
-export function VerEnMapa({ direccion, contexto, coordenadas = null, direccionGoogle, abiertoInicial = false, pedido = 0 }: VerEnMapaProps) {
+export function VerEnMapa({ direccion, contexto, coordenadas = null, coordenadasRespaldo = null, direccionGoogle, abiertoInicial = false, pedido = 0 }: VerEnMapaProps) {
   const [abierto, setAbierto] = useState(abiertoInicial);
   const [pedidoVisto, setPedidoVisto] = useState(pedido);
   const [buscando, setBuscando] = useState(false);
@@ -55,8 +57,8 @@ export function VerEnMapa({ direccion, contexto, coordenadas = null, direccionGo
         return;
       }
       setBuscando(false);
-      setPunto(resultado);
-      setSinResultado(!resultado);
+      setPunto(resultado ?? coordenadasRespaldo);
+      setSinResultado(!resultado && !coordenadasRespaldo);
     }, ESPERA_MS);
 
     return () => {

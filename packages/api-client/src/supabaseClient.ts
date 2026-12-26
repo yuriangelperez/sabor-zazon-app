@@ -28,6 +28,9 @@ export const supabase = createClient(supabaseUrl || 'http://localhost', supabase
   db: { schema: ESQUEMA },
   auth: {
     storage: AsyncStorage, // la sesión de staff sobrevive a cerrar la app
+    // La página y el panel comparten dominio (y por lo tanto localStorage):
+    // cada uno guarda su sesión con su propia clave para no mezclarlas.
+    ...(process.env.EXPO_PUBLIC_CLAVE_SESION ? { storageKey: process.env.EXPO_PUBLIC_CLAVE_SESION } : {}),
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false,

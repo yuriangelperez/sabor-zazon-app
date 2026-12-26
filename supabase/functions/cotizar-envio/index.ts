@@ -28,6 +28,11 @@ const TOMTOM_KEY = Deno.env.get('TOMTOM_API_KEY');
 // por este factor (lo típico en ciudad).
 const FACTOR_CALLES = 1.3;
 
+// Únicas localidades con delivery (las mismas que ofrece el checkout en
+// apps/customer/constants/local.ts → localidadesDelivery). Se comparan sin
+// tildes ni mayúsculas. Una dirección escrita en otra localidad se rechaza.
+const LOCALIDADES_DELIVERY = ['Manuel Alberti', 'Del Viso', 'Tortuguitas'];
+
 const USER_AGENT = `SaborYSazon/1.0 (${Deno.env.get('CONTACTO_OSM') ?? 'delivery'})`;
 
 // Error para mostrarle al cliente tal cual.
@@ -59,6 +64,7 @@ interface Encontrada {
   direccion: string;
   punto: Punto;
   preciso: boolean; // false: solo una localidad o ciudad, no sirve para cobrar por km
+  fuente?: string; // qué servicio la encontró (para los logs)
 }
 
 // "  Irigoyen  1234, PILAR " → "irigoyen 1234, pilar"
@@ -118,6 +124,7 @@ async function buscarTomTom(direccion: string, cerca?: Punto, radioKm = 10): Pro
       direccion: [lugar, localidades[0]].filter(Boolean).join(', '),
       punto: { lat: r.position.lat, lng: r.position.lon },
       preciso: r.type !== 'Geography',
+      fuente: `TomTom (${r.type})`,
     };
   });
 }
@@ -158,7 +165,13 @@ async function localidadAceptable(localidad: string, r: Encontrada, cerca: Punto
 async function ubicarConTomTom(texto: string, cerca: Punto, radioKm: number): Promise<Encontrada | null | undefined> {
   if (!TOMTOM_KEY) return undefined;
   try {
-    const r = elegirMejor(texto, await buscarTomTom(limpiar(texto), cerca, radioKm));
+    const resultados = await buscarTomTom(limpiar(texto), cerca, radioKm);
+    // Qué devolvió TomTom: si no aparece la altura, TomTom no la tiene cargada.
+    console.log(
+      'TomTom',
+      JSON.stringify({ texto, resultados: resultados.map((x) => `${x.tipo}: ${x.direccion}`) })
+    );
+    const r = elegirMejor(texto, resultados);
     if (!r) return undefined;
     const { localidad } = variantes(texto);
     if (localidad && !(await localidadAceptable(localidad, r, cerca))) return null;
@@ -201,6 +214,7 @@ async function buscarNominatim(direccion: string, cerca?: Punto, radioKm = 10): 
       .join(', '),
     punto: { lat: Number(r.lat), lng: Number(r.lon) },
     preciso: r.place_rank >= 22,
+    fuente: `Nominatim (rank ${r.place_rank})`,
   };
 }
 
@@ -236,6 +250,7 @@ async function buscarPhoton(direccion: string, cerca?: Punto, radioKm = 10): Pro
     direccion: partes.filter((x, i) => x && partes.indexOf(x) === i).join(', '),
     punto: { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] },
     preciso: !TIPOS_IMPRECISOS_PHOTON.has(p.type ?? ''),
+    fuente: `Photon (${p.type ?? '?'})`,
   };
 }
 
@@ -438,6 +453,16 @@ function puntoValido(valor: unknown): Punto | null {
   return { lat: p.lat, lng: p.lng };
 }
 
+const sinTildes = (texto: string) =>
+  texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+// "San Ignacio 663, Manuel Alberti" → ¿Manuel Alberti está en la lista? Se
+// fija en lo que va después de la primera coma (el checkout arma así la dirección).
+function localidadConDelivery(direccion: string): boolean {
+  const resto = sinTildes(direccion.split(',').slice(1).join(','));
+  return LOCALIDADES_DELIVERY.some((l) => resto.includes(sinTildes(l)));
+}
+
 const km = (metros: number) => Math.round(metros / 100) / 10;
 const kmTexto = (valor: number) => valor.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
@@ -446,15 +471,22 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return respuesta({ error: 'Método no permitido.' }, 405);
 
   try {
-    const { direccion, ubicacion, soloUbicar } = await req.json().catch(() => ({}));
+    const { direccion, ubicacion, soloUbicar, ubicacionDeLaDireccion } = await req.json().catch(() => ({}));
     if (typeof direccion !== 'string' || direccion.trim().length < 4 || direccion.length > 200) {
       return respuesta({ error: 'Escribí tu dirección: calle, altura y localidad.' }, 400);
     }
     const pin = puntoValido(ubicacion);
     if (ubicacion != null && !pin) return respuesta({ error: 'Ubicación inválida.' }, 400);
     const buscada = direccion.trim().replace(/\s+/g, ' ');
+    // `ubicacion` con ubicacionDeLaDireccion: no es un pin movido a mano sino
+    // donde el celular (Google, en Android) encontró la dirección escrita.
+    const deLaDireccion = pin != null && ubicacionDeLaDireccion === true;
     // Un pin se guarda con su propia clave: no lo reusa otra búsqueda por texto.
-    const clave = pin ? `pin:${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}` : normalizar(direccion);
+    const clave = deLaDireccion
+      ? `cel:${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}`
+      : pin
+        ? `pin:${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}`
+        : normalizar(direccion);
 
     const { data: cfg, error: errorCfg } = await db
       .from('configuracion')
@@ -464,6 +496,13 @@ Deno.serve(async (req) => {
     if (errorCfg) throw errorCfg;
     if (!cfg.delivery_activo) throw new ErrorVisible('Por ahora no hacemos delivery: podés retirar en el local.');
     const kmMaximo = Number(cfg.envio_km_maximo);
+
+    // Solo para direcciones escritas: un pin del mapa ya lo limita la distancia.
+    if ((!pin || deLaDireccion) && soloUbicar !== true && !localidadConDelivery(buscada)) {
+      throw new ErrorVisible(
+        `Por ahora solo hacemos delivery a ${LOCALIDADES_DELIVERY.join(', ')}. Podés retirar tu pedido en el local.`
+      );
+    }
 
     if (soloUbicar === true) {
       const local = await ubicacionLocal(cfg);
@@ -481,6 +520,7 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
+    if (previa) console.log('Dirección (guardada, de los últimos 30 días)', JSON.stringify({ buscada, encontrada: previa.direccion_encontrada }));
     let medida = previa;
     if (!medida && pin) {
       const local = await ubicacionLocal(cfg);
@@ -488,10 +528,12 @@ Deno.serve(async (req) => {
       if (lineaRecta(local, pin) > (kmMaximo + 20) * 1000) {
         throw new ErrorVisible(`Ese punto queda lejos: llegamos hasta ${kmTexto(kmMaximo)} km del local.`);
       }
-      const enElPin = await direccionEn(pin);
+      // Encontrada por el celular: se guarda con el nombre que escribió el cliente.
+      const enElPin = deLaDireccion ? null : await direccionEn(pin);
+      console.log('Dirección', JSON.stringify({ buscada, fuente: deLaDireccion ? 'celular' : 'pin' }));
       medida = {
-        direccion_encontrada: enElPin ? `${enElPin} (marcado en el mapa)` : 'Ubicación marcada en el mapa',
-        marcada: true,
+        direccion_encontrada: deLaDireccion ? buscada : enElPin ? `${enElPin} (marcado en el mapa)` : 'Ubicación marcada en el mapa',
+        marcada: !deLaDireccion,
         lat: pin.lat,
         lng: pin.lng,
         distancia_m: await distanciaPorCalle(local, pin),
@@ -500,6 +542,7 @@ Deno.serve(async (req) => {
     if (!medida) {
       const local = await ubicacionLocal(cfg);
       const r = await ubicarTexto(buscada, local, kmMaximo + 3);
+      console.log('Dirección', JSON.stringify({ buscada, fuente: r?.fuente ?? null, encontrada: r?.direccion ?? null }));
       if (!r) {
         throw new ErrorVisible(
           `No encontramos esa calle en el mapa (algunas calles de la zona no tienen nombre cargado). Marcá tu casa en el mapa.`

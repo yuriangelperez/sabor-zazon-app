@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, ItemPedido, Pedido } from '@sabor/types';
-import { acentoAlpha, Button, colors, radii, spacing, Text, VerEnMapa } from '@sabor/ui';
+import { acentoAlpha, Button, calleConAltura, colors, direccionExactaPedido, radii, spacing, Text, ubicacionConAltura, VerEnMapa } from '@sabor/ui';
 import {
   enlaceWhatsApp,
   ETIQUETA_PAGO,
@@ -13,7 +13,6 @@ import {
   tiempoTranscurrido,
 } from '@sabor/utils';
 
-import { CONTEXTO_MAPA } from '../constants/mapa';
 import { avisarClienteListo, avisarDeliveryListo, compartirConDelivery, consultaMapaPedido } from '../services/compartirDelivery';
 import { useRepartidorStore } from '../stores/useRepartidorStore';
 import { usePedidosEnVivoStore } from '../stores/usePedidosEnVivo';
@@ -68,6 +67,17 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
   const demorado = pedido.estado === 'por_aceptar' && minutos >= DEMORA_ALERTA_MIN;
   const accion = accionPrincipal(pedido);
   const esDelivery = pedido.metodoEntrega === 'delivery';
+  // Lo que el cliente escribió en "piso, depto, lote o timbre" (va después de " — ").
+  const indicaciones = (pedido.direccionEntrega ?? '').split(' — ').slice(1).join(' — ').trim();
+  // Las coordenadas guardadas sirven si marcó el pin o si el buscador encontró la
+  // casa (con altura). Si solo encontró la calle (un punto en el medio) y tenemos
+  // la altura, el mapa busca la dirección limpia en vez de usar ese punto.
+  const coordenadasGuardadas = pedido.entregaUbicacion
+    ? { latitud: pedido.entregaUbicacion.lat, longitud: pedido.entregaUbicacion.lng }
+    : null;
+  const coordenadasConfiables =
+    coordenadasGuardadas != null &&
+    (pedido.ubicacionMarcada || ubicacionConAltura(pedido.direccionMapa) || !calleConAltura(direccionExactaPedido(pedido)));
   const esAccionDoble = accion?.estado === 'listo' || accion?.estado === 'entregado';
 
   // Mensaje del primer paso de la doble confirmación, según la acción.
@@ -137,10 +147,12 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
             <View style={styles.cliente}>
               <Ionicons name="location-outline" size={16} color={colors.textSecondary} />
               <View style={{ flex: 1, gap: 2 }}>
+                {/* La dirección limpia (calle, altura y localidad) y aparte las indicaciones del cliente. */}
                 <Text style={styles.direccion}>
-                  {pedido.direccionEntrega}
+                  {pedido.ubicacionMarcada ? (pedido.direccionEntrega ?? '').split(' — ')[0] : direccionExactaPedido(pedido)}
                   {pedido.distanciaEnvioKm != null ? ` · ${String(pedido.distanciaEnvioKm).replace('.', ',')} km` : ''}
                 </Text>
+                {indicaciones ? <Text style={styles.direccionMapa}>Indicaciones: {indicaciones}</Text> : null}
                 {/* Dónde quedó el punto: si el cliente movió el pin, puede ser otra calle. */}
                 {pedido.direccionMapa ? (
                   <Text style={[styles.direccionMapa, pedido.ubicacionMarcada && styles.direccionMarcada]}>
@@ -151,9 +163,9 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
               </View>
             </View>
             <VerEnMapa
-              direccion={pedido.direccionEntrega ?? ''}
-              contexto={CONTEXTO_MAPA}
-              coordenadas={pedido.entregaUbicacion ? { latitud: pedido.entregaUbicacion.lat, longitud: pedido.entregaUbicacion.lng } : null}
+              direccion={consultaMapaPedido(pedido)}
+              coordenadas={coordenadasConfiables ? coordenadasGuardadas : null}
+              coordenadasRespaldo={coordenadasGuardadas}
               direccionGoogle={consultaMapaPedido(pedido)}
             />
             <Pressable onPress={() => void compartirConDelivery(pedido)} style={styles.compartir} accessibilityRole="button">

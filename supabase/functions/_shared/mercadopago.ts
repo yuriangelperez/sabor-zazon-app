@@ -1,7 +1,7 @@
 // Código compartido por las Edge Functions de Mercado Pago (Deno).
 // Secretos (Supabase → Edge Functions → Secrets):
 //   MP_ACCESS_TOKEN     Access Token de la app de Mercado Pago (APP_USR-… o TEST-…)
-//   APP_URL             web de pedidos, ej. https://sabor-zazon-app-rr3c.vercel.app
+//   APP_URL             web de pedidos, ej. https://saborysazon.xyz
 //   MP_WEBHOOK_SECRET   (opcional) clave secreta de Webhooks para validar la firma
 
 import { db } from './comun.ts';

@@ -13,7 +13,7 @@ export function EstadoLocalBanner() {
   const vuelve = config.pausadoHasta ? ` Volvemos a tomar pedidos ${describirMomento(config.pausadoHasta)}.` : '';
   const texto = pausaVigente(config)
     ? `${config.mensajePausa ?? 'En este momento no estamos tomando pedidos.'}${vuelve}`
-    : `El local está cerrado por el momento. Horario de atención: ${config.horarioApertura} a ${config.horarioCierre} hs.`;
+    : `El local está cerrado. Abrimos de ${config.horarioApertura} a ${config.horarioCierre}. Podés armar tu pedido y confirmarlo cuando abramos.`;
 
   return (
     <View style={styles.banner} accessibilityRole="alert">
@@ -24,9 +24,11 @@ export function EstadoLocalBanner() {
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: colors.cerrado,
-    paddingVertical: spacing.sm,
+    backgroundColor: '#1c1414',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(242,162,154,0.4)',
+    paddingVertical: 12,
     paddingHorizontal: spacing.md,
   },
-  texto: { color: colors.textPrimary, textAlign: 'center', fontWeight: '600', fontSize: 13 },
+  texto: { color: colors.textPrimary, textAlign: 'center', fontWeight: '600', fontSize: 14, lineHeight: 21 },
 });

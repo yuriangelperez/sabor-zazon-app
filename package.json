@@ -16,6 +16,7 @@
     "owner:web": "npm run web --workspace=apps/owner",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
+    "build:web": "node scripts/construir-web.mjs",
     "landing": "npm run start --workspace=apps/landing",
     "seed:generar": "npx --yes tsx supabase/generar-seed.ts"
   },
