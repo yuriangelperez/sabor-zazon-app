@@ -82,11 +82,12 @@ export const PREPARACIONES: Record<string, Preparacion> = {
     nombre: 'Tequeños', unidad: 'tequeños', una: 'tequeño',
     usa: { queso: 1, 'harina-trigo': 0.9, aceite: 0.08, levadura: 0.005, huevos: 1, azucar: 0.03, sal: 0.015 }, sale: 70,
   },
-  // Las masas, con 1,65 litros de agua por kg de harina PAN: 200 g cada arepa y 120 g cada empanada.
-  'prep-arepa': { nombre: 'Masa de arepa', unidad: 'arepas', una: 'arepa', usa: { 'harina-pan': 1, sal: 0.02 }, sale: 13 },
+  // Las masas, con 1,85 litros de agua por kg de harina PAN (dicho por el local):
+  // 200 g cada arepa y 120 g cada empanada, con todos los ingredientes.
+  'prep-arepa': { nombre: 'Masa de arepa', unidad: 'arepas', una: 'arepa', usa: { 'harina-pan': 1, sal: 0.02 }, sale: 14 },
   'prep-empanada': {
     nombre: 'Masa de empanada', unidad: 'empanadas', una: 'empanada',
-    usa: { 'harina-pan': 1, 'harina-trigo': 0.1, azucar: 0.04, sal: 0.02, pimenton: 0.005, aceite: 0.05 }, sale: 23,
+    usa: { 'harina-pan': 1, 'harina-trigo': 0.1, azucar: 0.04, sal: 0.02, pimenton: 0.005, aceite: 0.05 }, sale: 25,
   },
   'prep-salsa': {
     nombre: 'Salsa de ajo', unidad: 'dips', una: 'dip',
