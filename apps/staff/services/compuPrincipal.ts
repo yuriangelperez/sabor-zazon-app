@@ -141,6 +141,8 @@ interface EstadoCompuPrincipal {
   quitar: () => Promise<void>;
 }
 
+let consulta = 0;
+
 // La compu elegida y si está prendida. Lo consulta el layout; lo muestran
 // Ajustes y el encabezado.
 export const useCompuPrincipalStore = create<EstadoCompuPrincipal>()((set, get) => {
@@ -156,13 +158,19 @@ export const useCompuPrincipalStore = create<EstadoCompuPrincipal>()((set, get) 
     compu: null,
     cargando: true,
     error: null,
+    // Primero lee el id guardado: si preguntara sin él, esta compu figuraría como
+    // otra. Y si se superponen dos consultas, vale solo la última.
     cargar: async () => {
+      const esta = ++consulta;
+      const vigente = () => esta === consulta;
       try {
-        set({ compu: await getCompuPrincipal(usePrincipalStore.getState().dispositivo), error: null });
+        if (PUEDE_SER_PRINCIPAL) await leerDispositivo();
+        const compu = await getCompuPrincipal(usePrincipalStore.getState().dispositivo);
+        if (vigente()) set({ compu, error: null });
       } catch (err) {
-        set({ error: mensajeError(err) });
+        if (vigente()) set({ error: mensajeError(err) });
       } finally {
-        set({ cargando: false });
+        if (vigente()) set({ cargando: false });
       }
     },
     elegirEsta: () =>
