@@ -34,3 +34,11 @@ export interface CotizacionEnvio {
   costo: number;
   ubicacion: Punto; // dónde quedó el pin (lo puede corregir en el mapa)
 }
+
+// La compu que tiene que estar prendida para recibir pedidos (0007_compu_principal.sql).
+export interface CompuPrincipal {
+  nombre: string;
+  esEsta: boolean;
+  conectada: boolean; // dio señales hace menos de 2 minutos
+  ultimoLatido: string; // ISO
+}

@@ -7,6 +7,7 @@ import { AvisoNuevoPedido } from '../../components/AvisoNuevoPedido';
 import { BarraPanel } from '../../components/BarraPanel';
 import { CabezalPanel } from '../../components/CabezalPanel';
 import { ANCHO_BARRA_LATERAL } from '../../constants/panel';
+import { useLatidoCompuPrincipal } from '../../services/compuPrincipal';
 import { activarAvisos, useAbrirPedidosAlTocarAviso } from '../../services/notificaciones';
 import { useLocalEnVivo } from '../../stores/useLocalStore';
 import { usePedidosEnVivo } from '../../stores/usePedidosEnVivo';
@@ -17,6 +18,7 @@ export default function TabsLayout() {
   usePedidosEnVivo();
   useRellenosEnVivo();
   useLocalEnVivo();
+  useLatidoCompuPrincipal();
 
   // Push de pedidos nuevos: registra este celular y, al tocar un aviso,
   // abre la pestaña de pedidos.

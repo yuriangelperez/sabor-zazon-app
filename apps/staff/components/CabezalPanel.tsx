@@ -8,6 +8,7 @@ import { colors, radii, spacing, Text } from '@sabor/ui';
 import { estaAbierto, pausaVigente } from '@sabor/utils';
 
 import { LINEA, MAL, usePagina } from '../constants/panel';
+import { useCompuApagada } from '../services/compuPrincipal';
 import { useLocalStore } from '../stores/useLocalStore';
 import { Interruptor } from './piezas';
 
@@ -52,12 +53,13 @@ export function CabezalPanel({ titulo, onVolver }: { titulo?: string; onVolver?:
 
 function LocalAbierto({ corto }: { corto: boolean }) {
   const { config, cargar } = useLocalStore();
+  const compuApagada = useCompuApagada();
   const [error, setError] = useState<string | null>(null);
   if (!config) return null;
 
   const cerradoAMano = pausaVigente(config);
-  const abierto = !cerradoAMano && estaAbierto({ apertura: config.horarioApertura, cierre: config.horarioCierre });
-  const texto = abierto ? 'Abierto' : cerradoAMano ? 'Cerrado' : `Abre ${config.horarioApertura}`;
+  const enHorario = estaAbierto({ apertura: config.horarioApertura, cierre: config.horarioCierre });
+  const texto = cerradoAMano || (enHorario && compuApagada) ? 'Cerrado' : enHorario ? 'Abierto' : `Abre ${config.horarioApertura}`;
 
   const cambiar = async (recibir: boolean) => {
     setError(null);
@@ -79,15 +81,19 @@ function LocalAbierto({ corto }: { corto: boolean }) {
   );
 }
 
-// Fuera de horario o cerrado a mano, en todas las pantallas.
+// Fuera de horario, cerrado a mano o con la compu principal apagada, en todas
+// las pantallas.
 function AvisoCerrado() {
   const config = useLocalStore((s) => s.config);
-  if (!config || (!pausaVigente(config) && estaAbierto({ apertura: config.horarioApertura, cierre: config.horarioCierre }))) return null;
+  const compuApagada = useCompuApagada();
+  if (!config) return null;
+  const abierto = !pausaVigente(config) && estaAbierto({ apertura: config.horarioApertura, cierre: config.horarioCierre });
+  if (abierto && !compuApagada) return null;
   return (
     <View accessibilityLiveRegion="polite" style={styles.cerrado}>
       <Ionicons name="time-outline" size={22} color={MAL} />
       <Text style={styles.cerradoTexto}>
-        El local figura cerrado en la app y en la web. Pueden armar el pedido, pero no confirmarlo.
+        {abierto ? 'La compu principal está apagada o sin el panel abierto. ' : ''}El local figura cerrado en la app y en la web. Pueden armar el pedido, pero no confirmarlo.
       </Text>
     </View>
   );

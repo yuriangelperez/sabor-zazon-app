@@ -7,10 +7,12 @@ import { describirMomento, estaAbierto, HORAS_DEL_DIA, pausaVigente } from '@sab
 
 import { Caja } from '../../components/Caja';
 import { CobrosPanel } from '../../components/CobrosPanel';
+import { CompuPrincipalPanel } from '../../components/CompuPrincipalPanel';
 import { Desplegable } from '../../components/Desplegable';
 import { EnvioPanel, WhatsAppDelivery } from '../../components/EnvioPanel';
 import { Campo, Interruptor, piezas } from '../../components/piezas';
 import { usePagina } from '../../constants/panel';
+import { useCompuApagada } from '../../services/compuPrincipal';
 import { activarAvisos, pedirPermisoEscritorio, useAvisosStore } from '../../services/notificaciones';
 import { useLocalStore } from '../../stores/useLocalStore';
 import { probarSonido } from '../../stores/usePedidosEnVivo';
@@ -23,6 +25,7 @@ export default function Ajustes() {
   const esDuena = perfil?.rol === 'dueña';
   const avisos = useAvisosStore();
   const sonido = useSonidoStore();
+  const compuApagada = useCompuApagada();
   const { contenido, dosColumnas } = usePagina();
   const { config, cargar, error: errorConfig } = useLocalStore();
   const [mensajePausa, setMensajePausa] = useState('');
@@ -60,9 +63,11 @@ export default function Ajustes() {
           <Text style={[piezas.texto, { fontSize: 15, fontWeight: '600' }]}>
             {cerradoAMano
               ? `Cerrado a mano. Abre solo ${config.pausadoHasta ? describirMomento(config.pausadoHasta) : 'cuando lo vuelvas a activar'}.`
-              : enHorario
-                ? `Abierto. Cierra solo a las ${config.horarioCierre}.`
-                : `Cerrado por horario. Abre solo a las ${config.horarioApertura}.`}
+              : !enHorario
+                ? `Cerrado por horario. Abre solo a las ${config.horarioApertura}.`
+                : compuApagada
+                  ? 'Cerrado: la compu principal está apagada. Abre solo cuando vuelva.'
+                  : `Abierto. Cierra solo a las ${config.horarioCierre}.`}
           </Text>
           <View style={piezas.linea}>
             <Text style={piezas.texto}>Recibir pedidos</Text>
@@ -196,6 +201,7 @@ export default function Ajustes() {
       <View style={[{ gap: 16 }, dosColumnas && { flexDirection: 'row' }]}>
         <View style={[styles.columna, dosColumnas && { flex: 1 }]}>
           {recepcion}
+          <CompuPrincipalPanel />
           {atencion}
           {avisosPedidos}
         </View>

@@ -158,6 +158,22 @@ Al entrar, la app pide permiso de notificaciones. El estado se ve en Ajustes →
 "Avisos de pedidos". En Expo Go y en la web no hay push (con la app abierta
 sigue sonando igual).
 
+### Compu principal (el local cierra si se apaga)
+
+El local solo recibe pedidos si la compu principal está prendida, con internet y
+con el panel abierto en el navegador (y la sesión iniciada). Avisa cada 30
+segundos; si pasan 2 minutos sin aviso, el local figura cerrado y la base
+rechaza los pedidos. Cuando la compu vuelve, se abre solo (dentro del horario).
+
+1. Supabase → SQL Editor → correr `supabase/migrations/0007_compu_principal.sql`.
+2. Publicar la página y el panel.
+3. En la compu principal: panel → Ajustes → **Compu principal** →
+   *Usar esta compu*.
+
+Mientras no elijas una, no cambia nada. Si se rompe, desde cualquier equipo de
+recepción (también el celular) podés tocar *Dejar de usarla*. Queda guardada en
+ese navegador: si cambiás de navegador o borrás sus datos, elegila de nuevo.
+
 ### Mercado Pago (tarjeta y link de pago)
 
 Los pedidos con **Tarjeta** o **Mercado Pago** se pagan en Mercado Pago

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { colors, spacing, Text } from '@sabor/ui';
-import { describirMomento, pausaVigente } from '@sabor/utils';
+import { describirMomento, localAbierto, pausaVigente } from '@sabor/utils';
 
 import { useLocal } from '../hooks/useLocal';
 
@@ -13,7 +13,10 @@ export function EstadoLocalBanner() {
   const vuelve = config.pausadoHasta ? ` Volvemos a tomar pedidos ${describirMomento(config.pausadoHasta)}.` : '';
   const texto = pausaVigente(config)
     ? `${config.mensajePausa ?? 'En este momento no estamos tomando pedidos.'}${vuelve}`
-    : `El local está cerrado. Abrimos de ${config.horarioApertura} a ${config.horarioCierre}. Podés armar tu pedido y confirmarlo cuando abramos.`;
+    : localAbierto(config)
+      ? // En horario y sin cierre manual: la compu principal del local está apagada.
+        'El local está cerrado por el momento. Podés armar tu pedido y confirmarlo cuando volvamos.'
+      : `El local está cerrado. Abrimos de ${config.horarioApertura} a ${config.horarioCierre}. Podés armar tu pedido y confirmarlo cuando abramos.`;
 
   return (
     <View style={styles.banner} accessibilityRole="alert">
