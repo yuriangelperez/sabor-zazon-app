@@ -200,6 +200,20 @@ Estado del pedido, sellos, promociones y "te extrañamos":
 
 En iPhone solo llegan con la app agregada a la pantalla de inicio (iOS 16.4 o más).
 
+### Panel del local
+
+1. SQL Editor → correr `supabase/migrations/0011_panel_del_local.sql`.
+2. Authentication → Users → Add user, con "Auto Confirm User" marcado. Después, en
+   `saborsazon.perfiles`, poner su rol: `duena` o `recepcionista`.
+3. En **Rellenos**, escribir cuánto hay de cada uno. Hasta que se cuenta, un relleno
+   no se descuenta ni se agota solo. Lo que rinde el pollo, el queso y los porotos es
+   una estimación: se corrige ahí mismo, tocando la flecha.
+
+Al aceptar un pedido se descuenta lo que usa. Si no alcanza ni para un producto, el
+relleno queda agotado y sus productos dejan de ofrecerse hasta contar de nuevo.
+Recepción ve los pedidos en curso, el menú y los rellenos. Las ventas, las promociones,
+los envíos y los datos para transferir son solo de la dueña.
+
 ### Transferencias
 
 Supabase → SQL Editor → correr `supabase/migrations/0008_transferencia.sql`
