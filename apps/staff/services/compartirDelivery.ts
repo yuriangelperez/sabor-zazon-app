@@ -54,6 +54,9 @@ const SITIO = 'https://saborysazon.xyz';
 export function mensajeCliente(pedido: Pedido) {
   const numero = numeroPedido(pedido.numero);
   const saludo = `¡Hola ${pedido.nombreCliente}!`;
+  if (pedido.estado === 'cancelado') {
+    return `${saludo} Vimos que cancelaste tu pedido ${numero}.${pedido.devolver ? ` Te vamos a devolver ${formatPrice(pedido.devolver)}.` : ''}`;
+  }
   if (faltaConfirmarTransferencia(pedido.estado, pedido.transferencia)) {
     return `${saludo} Todavía no nos llegó tu transferencia de ${formatPrice(pedido.total)} por el pedido ${numero}. ¿Nos mandás el comprobante?`;
   }

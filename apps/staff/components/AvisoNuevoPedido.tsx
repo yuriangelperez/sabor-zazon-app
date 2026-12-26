@@ -8,7 +8,8 @@ import { formatPrice } from '@sabor/utils';
 
 import { usePedidosEnVivoStore } from '../stores/usePedidosEnVivo';
 
-// RF-11: alerta de pedido nuevo, en cualquier pantalla. Queda hasta que lo abren.
+// RF-11: alerta de pedido nuevo, en cualquier pantalla. Queda hasta que lo abren,
+// lo aceptan o la silencian (el pedido sigue por aceptar).
 export function AvisoNuevoPedido() {
   const numero = usePedidosEnVivoStore((s) => s.ultimoNuevo);
   const pedido = usePedidosEnVivoStore((s) => s.pedidos.find((p) => p.numero === s.ultimoNuevo));
@@ -29,6 +30,7 @@ export function AvisoNuevoPedido() {
   return (
     <View style={[styles.contenedor, { top: insets.top + 16 }]}>
       <View accessibilityRole="alert" style={styles.aviso}>
+        <View style={styles.fila}>
         <Animated.View style={{ transform: [{ rotate: campana.interpolate({ inputRange: [-1, 1], outputRange: ['-16deg', '16deg'] }) }] }}>
           <Ionicons name="notifications-outline" size={26} color="#09090B" />
         </Animated.View>
@@ -40,17 +42,29 @@ export function AvisoNuevoPedido() {
             </Text>
           ) : null}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Ver el pedido ${numero}`}
-          onPress={() => {
-            descartar();
-            router.navigate('/');
-          }}
-          style={styles.ver}
-        >
-          <Text style={styles.verTexto}>Ver</Text>
-        </Pressable>
+        </View>
+        <View style={styles.botones}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Silenciar el aviso del pedido ${numero}`}
+            onPress={descartar}
+            style={[styles.boton, styles.silenciar]}
+          >
+            <Ionicons name="volume-mute-outline" size={19} color="#09090B" />
+            <Text style={styles.silenciarTexto}>Silenciar</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ver el pedido ${numero}`}
+            onPress={() => {
+              descartar();
+              router.navigate('/');
+            }}
+            style={[styles.boton, styles.ver]}
+          >
+            <Text style={styles.verTexto}>Ver el pedido</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -61,18 +75,19 @@ const styles = StyleSheet.create({
   aviso: {
     width: '100%',
     maxWidth: 460,
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 12,
-    paddingVertical: 12,
-    paddingRight: 12,
-    paddingLeft: 16,
+    padding: 14,
     borderRadius: 14,
     backgroundColor: colors.acento,
     boxShadow: '0px 18px 44px rgba(0,0,0,0.65)',
   },
   titulo: { color: '#09090B', fontSize: 17, lineHeight: 23, fontWeight: '700' },
   detalle: { color: '#09090B', fontSize: 15, lineHeight: 20 },
-  ver: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 9, backgroundColor: '#09090B' },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  botones: { flexDirection: 'row', gap: 10 },
+  boton: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 9 },
+  silenciar: { borderWidth: 1.5, borderColor: '#09090B' },
+  silenciarTexto: { color: '#09090B', fontSize: 15, fontWeight: '700' },
+  ver: { backgroundColor: '#09090B' },
   verTexto: { color: colors.acento, fontSize: 15, fontWeight: '700' },
 });

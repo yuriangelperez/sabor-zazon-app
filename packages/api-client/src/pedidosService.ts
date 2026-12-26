@@ -38,6 +38,8 @@ export interface SeguimientoPedido {
   propina?: number;
   recargo: number;
   total: number;
+  canceladoPorCliente?: boolean; // desde la migración 0017
+  devolver?: number;
   creadoEn: string;
   items: { nombre: string; cantidad: number; precioUnitario: number; opciones: Pedido['items'][number]['opciones'] }[];
 }
@@ -59,6 +61,13 @@ export async function avisarTransferencia(id: string, codigo: string): Promise<v
   if (error) throw error;
 }
 
+// El cliente cancela su pedido. `estado` es el que estaba viendo: si cambió, falla.
+export async function cancelarPedido(id: string, codigo: string, estado: EstadoPedido): Promise<void> {
+  asegurarConfiguracion();
+  const { error } = await supabase.rpc('cancelar_pedido', { p_id: id, p_codigo: codigo, p_estado: estado });
+  if (error) throw error;
+}
+
 // ---------------------------------------------------------------------------
 // Recepción (requiere sesión de staff)
 // ---------------------------------------------------------------------------
@@ -75,6 +84,26 @@ export async function getPedidosActivos(): Promise<Pedido[]> {
     .order('creado_en', { ascending: true });
   if (error) throw error;
   return (data as PedidoRow[]).map(pedidoDesdeRow);
+}
+
+// Los que canceló el cliente y el local todavía no vio.
+export async function getCancelaciones(): Promise<Pedido[]> {
+  asegurarConfiguracion();
+  const { data, error } = await supabase
+    .from('pedidos')
+    .select(COLUMNAS_PEDIDO)
+    .eq('estado', 'cancelado')
+    .eq('cancelado_por_cliente', true)
+    .is('cancelacion_vista_en', null)
+    .order('cancelado_en', { ascending: true });
+  if (error) throw error;
+  return (data as PedidoRow[]).map(pedidoDesdeRow);
+}
+
+export async function marcarCancelacionVista(id: string): Promise<void> {
+  asegurarConfiguracion();
+  const { error } = await supabase.from('pedidos').update({ cancelacion_vista_en: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
 }
 
 // Resumen de pedidos: todos los estados desde una fecha (ej. hoy a las 00:00).
@@ -123,10 +152,11 @@ export async function getPedidosEntre(desde: Date, hasta: Date): Promise<Pedido[
   return filas.map(pedidoDesdeRow);
 }
 
-// RF-11: aceptar, marcar listo, entregado/retirado, rechazar.
+// RF-11: aceptar, marcar listo, entregado/retirado, rechazar. Solo si sigue en
+// curso: así no revive un pedido que el cliente acaba de cancelar.
 export async function cambiarEstadoPedido(id: string, estado: EstadoPedido): Promise<void> {
   asegurarConfiguracion();
-  const { error } = await supabase.from('pedidos').update({ estado }).eq('id', id);
+  const { error } = await supabase.from('pedidos').update({ estado }).eq('id', id).in('estado', ESTADOS_ACTIVOS);
   if (error) throw error;
 }
 

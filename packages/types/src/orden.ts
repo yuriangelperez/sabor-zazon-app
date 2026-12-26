@@ -93,6 +93,8 @@ export interface Pedido {
   listoEn: string | null;
   entregadoEn: string | null;
   canceladoEn: string | null;
+  canceladoPorCliente: boolean;
+  devolver: number; // lo que hay que devolverle al cliente que canceló
   items: ItemPedido[];
 }
 

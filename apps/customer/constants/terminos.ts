@@ -21,7 +21,7 @@ export const TERMINOS: { titulo: string; texto: string }[] = [
   {
     titulo: '4. Cancelaciones y reembolsos',
     texto:
-      'Podés cancelar sin costo mientras el pedido no haya sido aceptado. Si el pedido ya está en preparación, escribinos por WhatsApp y vemos cómo ayudarte. Si cancelás un pedido que ya está listo, se te devuelve el 70% del total, ya que la comida fue preparada. Si el local rechaza o cancela tu pedido, se te devuelve el 100% de lo pagado.',
+      'Podés cancelar desde la pantalla de tu pedido. Si ya lo pagaste y todavía no está listo, se te devuelve el 100%. Si pagás en efectivo, podés cancelarlo hasta que lo aceptemos; después escribinos por WhatsApp y vemos cómo ayudarte. Si cancelás un pedido pagado que ya está listo, se te devuelve el 70% del total, ya que la comida fue preparada. La devolución la hace el local. Si el local rechaza o cancela tu pedido, se te devuelve el 100% de lo pagado.',
   },
   {
     titulo: '5. Alergias',

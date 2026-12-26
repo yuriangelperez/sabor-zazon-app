@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { useAudioPlayer } from 'expo-audio';
 import { useAlRecargar } from '@sabor/ui';
 import type { EstadoPedido, Pedido } from '@sabor/types';
-import { cambiarEstadoPedido, getPedidosActivos, mensajeError, responderTransferencia, suscribirPedidos } from '@sabor/api-client';
+import { cambiarEstadoPedido, getCancelaciones, getPedidosActivos, marcarCancelacionVista, mensajeError, responderTransferencia, suscribirPedidos } from '@sabor/api-client';
 
 import { avisarEnEscritorio } from '../services/notificaciones';
 import { useSonidoStore } from './useSonidoStore';
@@ -20,6 +20,8 @@ export const probarSonido = () => reproducir();
 // Pedidos que ya se anunciaron (o que ya estaban en pantalla), para que un
 // pago aprobado no suene dos veces si Mercado Pago avisa más de una vez.
 const anunciados = new Set<number>();
+// Cancelaciones que ya se mostraron, para avisar una sola vez de cada una.
+const canceladosAnunciados = new Set<string>();
 
 interface PedidosEnVivoStore {
   pedidos: Pedido[];
@@ -27,10 +29,15 @@ interface PedidosEnVivoStore {
   error: string | null;
   conectado: boolean;
   ultimoNuevo: number | null; // número del último pedido que entró (para el aviso)
+  cancelados: Pedido[]; // los canceló el cliente y el local todavía no lo vio
+  ultimoCancelado: number | null;
   cargar: () => Promise<void>;
   cambiarEstado: (id: string, estado: EstadoPedido) => Promise<void>;
   responderTransferencia: (id: string, respuesta: 'confirmada' | 'no_llego') => Promise<void>;
+  /** Deja de sonar en este dispositivo; el pedido sigue por aceptar. */
   descartarAviso: () => void;
+  descartarCancelado: () => void;
+  cancelacionVista: (id: string) => Promise<void>;
 }
 
 export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => ({
@@ -39,17 +46,21 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
   error: null,
   conectado: false,
   ultimoNuevo: null,
+  cancelados: [],
+  ultimoCancelado: null,
 
   cargar: async () => {
     const avisado = get().ultimoNuevo;
     try {
-      const pedidos = await getPedidosActivos();
+      const [pedidos, cancelados] = await Promise.all([getPedidosActivos(), getCancelaciones()]);
       // Si ya lo atendieron desde otro dispositivo, acá deja de sonar.
       if (avisado != null && avisado === get().ultimoNuevo && !pedidos.some((p) => p.numero === avisado && p.estado === 'por_aceptar')) {
         set({ ultimoNuevo: null });
       }
       pedidos.forEach((p) => anunciados.add(p.numero));
-      set({ pedidos, error: null });
+      const recien = cancelados.filter((p) => !canceladosAnunciados.has(p.id));
+      recien.forEach((p) => canceladosAnunciados.add(p.id));
+      set({ pedidos, cancelados, error: null, ...(recien.length ? { ultimoCancelado: recien[recien.length - 1].numero } : {}) });
     } catch (err) {
       set({ error: mensajeError(err, 'No se pudieron cargar los pedidos.') });
     } finally {
@@ -86,6 +97,17 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
   },
 
   descartarAviso: () => set({ ultimoNuevo: null }),
+  descartarCancelado: () => set({ ultimoCancelado: null }),
+
+  cancelacionVista: async (id) => {
+    const anteriores = get().cancelados;
+    set({ cancelados: anteriores.filter((p) => p.id !== id), ultimoCancelado: null });
+    try {
+      await marcarCancelacionVista(id);
+    } catch (err) {
+      set({ cancelados: anteriores, error: mensajeError(err, 'No se pudo guardar.') });
+    }
+  },
 }));
 
 // Se monta una sola vez (layout de las pestañas): carga los pedidos, escucha
@@ -128,6 +150,14 @@ export function usePedidosEnVivo() {
       callar(); // el sonido dura casi 8 segundos: se corta, no se deja terminar
     };
   }, [sonando, conSonido]);
+
+  // Una cancelación suena una vez, para que en la cocina dejen de prepararlo.
+  const cancelado = usePedidosEnVivoStore((s) => s.ultimoCancelado);
+  useEffect(() => {
+    if (cancelado == null) return;
+    if (Platform.OS !== 'web') Vibration.vibrate([0, 400, 200, 400]);
+    if (useSonidoStore.getState().activo) reproducir();
+  }, [cancelado]);
 
   useEffect(() => {
     const { cargar } = usePedidosEnVivoStore.getState();

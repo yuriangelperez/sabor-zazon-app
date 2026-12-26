@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router';
 import { colors } from '@sabor/ui';
 
 import { AvisoActualizacion } from '../../components/AvisoActualizacion';
+import { AvisoCancelado } from '../../components/AvisoCancelado';
 import { AvisoNuevoPedido } from '../../components/AvisoNuevoPedido';
 import { BarraPanel } from '../../components/BarraPanel';
 import { CabezalPanel } from '../../components/CabezalPanel';
@@ -56,6 +57,7 @@ export default function TabsLayout() {
         </Tabs.Protected>
       </Tabs>
       <AvisoActualizacion />
+      <AvisoCancelado />
       <AvisoNuevoPedido />
     </View>
   );

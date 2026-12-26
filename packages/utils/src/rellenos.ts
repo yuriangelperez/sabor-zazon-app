@@ -90,6 +90,17 @@ export function usoDelPedido(
   return uso;
 }
 
+/** Para la cocina: [{ nombre: 'Carne mechada', cantidad: '1,5 bolsas (270 g)' }, …]. */
+export function ingredientesDelUso(uso: Record<string, number>, rellenos: RellenoLocal[]): { id: string; nombre: string; cantidad: string }[] {
+  return rellenos
+    .filter((r) => (uso[r.id] ?? 0) > 0)
+    .map((r) => {
+      const n = uso[r.id];
+      const cantidad = r.unidad === 'bolsa' ? `${numeroCorto(n * GRAMOS_BOLSA, 0)} g (${cantidadConUnidad(r.unidad, n)})` : cantidadConUnidad(r.unidad, n);
+      return { id: r.id, nombre: r.nombre, cantidad };
+    });
+}
+
 /** "1,5 bolsas de carne mechada, 50 g de queso blanco y 12 tequeños". */
 export function textoUso(uso: Record<string, number>, rellenos: RellenoLocal[]): string {
   const partes = rellenos

@@ -163,6 +163,8 @@ export interface PedidoRow {
   listo_en: string | null;
   entregado_en: string | null;
   cancelado_en: string | null;
+  cancelado_por_cliente?: boolean; // desde la migración 0017
+  devolver?: number;
   items_pedido?: ItemPedidoRow[];
 }
 
@@ -208,6 +210,8 @@ export function pedidoDesdeRow(r: PedidoRow): Pedido {
     listoEn: r.listo_en,
     entregadoEn: r.entregado_en,
     canceladoEn: r.cancelado_en,
+    canceladoPorCliente: r.cancelado_por_cliente ?? false,
+    devolver: r.devolver ?? 0,
     items: (r.items_pedido ?? []).sort((a, b) => a.id - b.id).map(itemDesdeRow),
   };
 }

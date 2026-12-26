@@ -10,6 +10,7 @@ import {
   ETIQUETA_PAGO_ESTADO,
   formatPrice,
   horaCorta,
+  ingredientesDelUso,
   textoUso,
   tiempoTranscurrido,
   usoDelPedido,
@@ -70,8 +71,13 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
   const demorado = pedido.estado === 'por_aceptar' && minutos >= DEMORA_ALERTA_MIN;
   const accion = accionPrincipal(pedido);
   const { rellenos, rendimientos } = useRellenosStore();
-  // Lo que se descuenta de los rellenos al aceptarlo.
-  const uso = pedido.estado === 'por_aceptar' ? textoUso(usoDelPedido(pedido.items, rellenos, rendimientos), rellenos) : '';
+  const consumo = usoDelPedido(pedido.items, rellenos, rendimientos);
+  // Lo que se descuenta de los rellenos al aceptarlo, y lo que necesita la cocina.
+  const uso = pedido.estado === 'por_aceptar' ? textoUso(consumo, rellenos) : '';
+  const ingredientes = pedido.estado === 'en_preparacion' ? ingredientesDelUso(consumo, rellenos) : [];
+  // Está sonando por este pedido: se puede callar sin aceptarlo.
+  const sonando = usePedidosEnVivoStore((s) => s.ultimoNuevo === pedido.numero) && pedido.estado === 'por_aceptar';
+  const silenciar = usePedidosEnVivoStore((s) => s.descartarAviso);
   const enCurso = ESTADOS_ACTIVOS.includes(pedido.estado);
   // Con transferencia, primero se confirma el pago y después se acepta.
   const sinTransferir = faltaConfirmarTransferencia(pedido.estado, pedido.transferencia);
@@ -130,6 +136,24 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
           <LineaItem key={item.id} item={item} />
         ))}
       </View>
+
+      {ingredientes.length ? (
+        <View style={styles.ingredientes}>
+          <Text style={styles.ingredientesTitulo}>Para prepararlo</Text>
+          {ingredientes.map((i) => (
+            <View key={i.id} style={styles.fila}>
+              <Text style={[piezas.texto, { flex: 1 }]}>{i.nombre}</Text>
+              <Text style={piezas.fuerte}>{i.cantidad}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {pedido.canceladoPorCliente ? (
+        <Text style={styles.meta}>
+          Lo canceló el cliente{pedido.devolver ? `. A devolver: ${formatPrice(pedido.devolver)}` : ''}.
+        </Text>
+      ) : null}
 
       {pedido.observaciones ? (
         <View style={styles.observaciones}>
@@ -269,6 +293,7 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
 
       {enCurso && !confirmarRechazo ? (
         <>
+          {sonando ? <BotonNeutro icono="volume-mute-outline" texto="Silenciar el aviso" onPress={silenciar} /> : null}
           <BotonNeutro icono="logo-whatsapp" texto="Avisar al cliente" onPress={() => void avisarCliente(pedido)} />
           {esDelivery && pedido.estado !== 'por_aceptar' ? (
             <BotonNeutro icono="bicycle-outline" texto="Avisar al delivery" onPress={() => void avisarDelivery(pedido, numeroRepartidor)} />
@@ -344,6 +369,8 @@ const styles = StyleSheet.create({
   itemNombre: { color: colors.textPrimary, fontSize: 15, lineHeight: 22 },
   itemOpcion: { color: colors.textSecondary, fontSize: 13, lineHeight: 19, marginLeft: 22 },
   itemOpcionGrupo: { color: colors.textPrimary, fontWeight: '600' },
+  ingredientes: { gap: 4, padding: 10, borderRadius: 8, backgroundColor: LINEA },
+  ingredientesTitulo: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   observaciones: {
     flexDirection: 'row',
     gap: spacing.sm,

@@ -58,6 +58,25 @@ export function etiquetaSeguimiento(
   return ETIQUETA_ESTADO[estado];
 }
 
+// Si el cliente puede cancelar y cuánto se le devuelve. Son las mismas reglas
+// que aplica la base (saborsazon.cancelar_pedido, 0017_cancelar_pedido.sql).
+export function cancelacionPedido(p: {
+  estado: EstadoPedido;
+  pagoEstado: PagoEstado;
+  metodoPago: MetodoPago;
+  transferencia?: EstadoTransferencia | null;
+  total: number;
+}): { puede: boolean; devolver: number } {
+  const pagado =
+    p.pagoEstado === 'aprobado' ||
+    (p.metodoPago === 'billetera_virtual_alias' &&
+      (p.estado !== 'por_aceptar' || p.transferencia === 'avisada' || p.transferencia === 'confirmada'));
+  // Sin pagar (efectivo), una vez aceptado decide el local.
+  const puede =
+    !faltaPagar(p.pagoEstado) && (p.estado === 'por_aceptar' || (pagado && (p.estado === 'en_preparacion' || p.estado === 'listo')));
+  return { puede, devolver: !pagado ? 0 : p.estado === 'listo' ? Math.round(p.total * 0.7) : p.total };
+}
+
 export function faltaPagar(pagoEstado: PagoEstado): boolean {
   return pagoEstado === 'pendiente' || pagoEstado === 'rechazado';
 }

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, Pedido } from '@sabor/types';
 import { colors, Recargar, spacing, Text } from '@sabor/ui';
 
+import { Cancelaciones } from '../../components/Cancelaciones';
 import { TarjetaPedido } from '../../components/TarjetaPedido';
 import { LINEA, usePagina } from '../../constants/panel';
 import { usePedidosEnVivoStore } from '../../stores/usePedidosEnVivo';
@@ -52,6 +53,10 @@ export default function Pedidos() {
           <Text style={styles.errorTexto}>{error}</Text>
         </View>
       ) : null}
+
+      <View style={{ paddingHorizontal: borde }}>
+        <Cancelaciones />
+      </View>
 
       {ancho >= ANCHO_TRES_COLUMNAS ? (
         <View style={[styles.columnas, { paddingHorizontal: borde }, ancho < ANCHO_COMODO && { gap: 10 }]}>

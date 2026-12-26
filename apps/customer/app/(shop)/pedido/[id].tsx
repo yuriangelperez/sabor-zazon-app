@@ -9,6 +9,7 @@ import { acentoAlpha, Button, colors, radii, Recargar, spacing, Text, useAlRecar
 import { empanadasDelPedido, ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPagar, formatPrice, numeroPedido } from '@sabor/utils';
 
 import { Contenedor } from '../../../components/Contenedor';
+import { CancelarPedido } from '../../../components/CancelarPedido';
 import { GuiaEmpanadas } from '../../../components/GuiaEmpanadas';
 import { InvitarApp } from '../../../components/InvitarApp';
 import { PagoTransferencia } from '../../../components/PagoTransferencia';
@@ -146,7 +147,9 @@ export default function SeguimientoPedidoPantalla() {
             <Text style={styles.numero}>{numeroPedido(pedido.numero)}</Text>
             <Text style={styles.textoSecundario}>
               {cancelado
-                ? 'Si tenés dudas, escribinos por WhatsApp.'
+                ? pedido.devolver
+                  ? `El local te va a devolver ${formatPrice(pedido.devolver)}${pedido.metodoPago === 'billetera_virtual_alias' ? '. Escribinos por WhatsApp con el alias donde querés recibirlo.' : ' por Mercado Pago. Si tenés dudas, escribinos por WhatsApp.'}`
+                  : 'Si tenés dudas, escribinos por WhatsApp.'
                 : sinPagar
                   ? rechazado
                     ? 'Probá de nuevo con otra tarjeta o medio de pago. El local recibe tu pedido cuando se aprueba el pago.'
@@ -278,6 +281,7 @@ export default function SeguimientoPedidoPantalla() {
           />
           <Button label="Ver todos mis pedidos" variante="contorno" onPress={() => router.push('/mis-pedidos')} />
           <Button label="Volver al inicio" onPress={() => router.replace('/')} />
+          {codigo ? <CancelarPedido pedido={pedido} codigo={codigo} onCambio={cargar} /> : null}
         </Contenedor>
       </ScrollView>
     </View>
