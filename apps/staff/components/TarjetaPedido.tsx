@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { EstadoPedido, ItemPedido, Pedido } from '@sabor/types';
+import { ESTADOS_ACTIVOS, type EstadoPedido, type ItemPedido, type Pedido } from '@sabor/types';
 import { acentoAlpha, Button, calleConAltura, colors, direccionExactaPedido, radii, spacing, Text, ubicacionConAltura, VerEnMapa } from '@sabor/ui';
 import {
   enlaceWhatsApp,
@@ -11,12 +11,15 @@ import {
   formatPrice,
   horaCorta,
   numeroPedido,
+  textoUso,
   tiempoTranscurrido,
+  usoDelPedido,
 } from '@sabor/utils';
 
-import { avisarClienteListo, avisarDeliveryListo, compartirConDelivery, consultaMapaPedido } from '../services/compartirDelivery';
+import { avisarCliente, avisarDelivery, compartirConDelivery, consultaMapaPedido } from '../services/compartirDelivery';
 import { useRepartidorStore } from '../stores/useRepartidorStore';
 import { usePedidosEnVivoStore } from '../stores/usePedidosEnVivo';
+import { useRellenosStore } from '../stores/useRellenosStore';
 
 // Minutos sin aceptar a partir de los cuales la tarjeta se marca en rojo.
 const DEMORA_ALERTA_MIN = 5;
@@ -68,6 +71,10 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
   const minutos = (Date.now() - new Date(pedido.creadoEn).getTime()) / 60_000;
   const demorado = pedido.estado === 'por_aceptar' && minutos >= DEMORA_ALERTA_MIN;
   const accion = accionPrincipal(pedido);
+  const { rellenos, rendimientos } = useRellenosStore();
+  // Lo que se descuenta de los rellenos al aceptarlo.
+  const uso = pedido.estado === 'por_aceptar' ? textoUso(usoDelPedido(pedido.items, rellenos, rendimientos), rellenos) : '';
+  const enCurso = ESTADOS_ACTIVOS.includes(pedido.estado);
   // Con transferencia, primero se confirma el pago y después se acepta.
   const sinTransferir = faltaConfirmarTransferencia(pedido.estado, pedido.transferencia);
   const esDelivery = pedido.metodoEntrega === 'delivery';
@@ -137,6 +144,12 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
             {cantidadProductos} {cantidadProductos === 1 ? 'producto' : 'productos'}
           </Text>
           <Ionicons name={abierta ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+        </View>
+        <View style={styles.fila}>
+          <Text style={[styles.meta, { flex: 1 }]} numberOfLines={1}>
+            {pedido.nombreCliente}
+          </Text>
+          <Text style={styles.meta}>{pedido.clienteId ? 'Tiene la app' : 'Sin la app'}</Text>
         </View>
       </Pressable>
 
@@ -237,30 +250,6 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
         </View>
       ) : null}
 
-      {pedido.estado === 'listo' ? (
-        <View style={styles.avisos}>
-          <Text style={styles.avisosTitulo}>Pedido listo: avisar por WhatsApp (tocá Enviar)</Text>
-          <View style={styles.fila}>
-            <Button
-              label="Avisar al cliente"
-              variante="contorno"
-              onPress={() => void avisarClienteListo(pedido)}
-              icono={<Ionicons name="logo-whatsapp" size={16} color={colors.acento} />}
-              style={styles.accion}
-            />
-            {esDelivery ? (
-              <Button
-                label="Avisar al delivery"
-                variante="contorno"
-                onPress={() => void avisarDeliveryListo(pedido, numeroRepartidor)}
-                icono={<Ionicons name="bicycle" size={16} color={colors.acento} />}
-                style={styles.accion}
-              />
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-
       {sinTransferir && !confirmarRechazo ? (
         <View style={styles.transferencia}>
           <View style={styles.fila}>
@@ -319,6 +308,35 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
             style={styles.botonPrincipal}
           />
         )
+      ) : null}
+
+      {enCurso && !confirmarRechazo ? (
+        <View style={styles.avisos}>
+          {pedido.estado === 'listo' ? (
+            <Text style={styles.avisosTitulo}>
+              {pedido.clienteId ? 'Pidió desde la app. Si querés, avisale también por WhatsApp.' : 'No tiene la app: avisale por WhatsApp.'}
+            </Text>
+          ) : null}
+          <View style={styles.fila}>
+            <Button
+              label="Avisar al cliente"
+              variante="contorno"
+              onPress={() => void avisarCliente(pedido)}
+              icono={<Ionicons name="logo-whatsapp" size={16} color={colors.acento} />}
+              style={[styles.accion, styles.botonTransferencia]}
+            />
+            {esDelivery && pedido.estado !== 'por_aceptar' ? (
+              <Button
+                label="Avisar al delivery"
+                variante="contorno"
+                onPress={() => void avisarDelivery(pedido, numeroRepartidor)}
+                icono={<Ionicons name="bicycle" size={16} color={colors.acento} />}
+                style={[styles.accion, styles.botonTransferencia]}
+              />
+            ) : null}
+          </View>
+          {uso ? <Text style={styles.avisosTitulo}>Usa {uso}.</Text> : null}
+        </View>
       ) : null}
     </View>
   );

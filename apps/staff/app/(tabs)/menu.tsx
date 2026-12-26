@@ -32,7 +32,7 @@ const DISPONIBILIDAD: { id: EstadoDisponibilidad; label: string; detalle: string
 // activar/desactivar, editar), ingredientes agotados y precios de relleno.
 export default function MenuAdmin() {
   const { productos, ingredientes, cargando, error, recargar } = useMenuAdmin();
-  const [vista, setVista] = useState<Vista>('productos');
+  const [vista, setVista] = useState<Vista>('ingredientes');
   const [texto, setTexto] = useState('');
   const [categoria, setCategoria] = useState<CategoriaBase | null>(null);
   const [estado, setEstado] = useState<EstadoDisponibilidad | null>(null);
@@ -62,9 +62,9 @@ export default function MenuAdmin() {
     <View style={styles.pestanas}>
       {(
         [
+          { id: 'ingredientes', label: agotados > 0 ? `Por relleno (${agotados})` : 'Por relleno' },
           { id: 'productos', label: 'Productos' },
-          { id: 'ingredientes', label: agotados > 0 ? `Ingredientes (${agotados} agotado${agotados === 1 ? '' : 's'})` : 'Ingredientes' },
-          { id: 'rellenos', label: 'Rellenos' },
+          { id: 'rellenos', label: 'En combos' },
         ] as const
       ).map((p) => (
         <Pressable

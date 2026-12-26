@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { colors, EncabezadoBandera, useFuentesSabor } from '@sabor/ui';
+import { colors, useFuentesSabor } from '@sabor/ui';
 
+import { CabezalPanel } from '../components/CabezalPanel';
 import { useSesionStore } from '../stores/useSesionStore';
 
 export default function RootLayout() {
@@ -27,7 +28,7 @@ export default function RootLayout() {
         screenOptions={{
           contentStyle: { backgroundColor: colors.background },
           header: ({ options, back, navigation }) => (
-            <EncabezadoBandera titulo={options.title} onVolver={back ? navigation.goBack : undefined} />
+            <CabezalPanel titulo={options.title} onVolver={back ? navigation.goBack : () => router.replace('/')} />
           ),
         }}
       >

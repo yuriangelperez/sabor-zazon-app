@@ -1,21 +1,22 @@
 import { useEffect } from 'react';
-import { View, type ColorValue } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { colors, EncabezadoBandera, fonts } from '@sabor/ui';
+import { colors } from '@sabor/ui';
 
 import { AvisoNuevoPedido } from '../../components/AvisoNuevoPedido';
+import { BarraPanel } from '../../components/BarraPanel';
+import { CabezalPanel } from '../../components/CabezalPanel';
+import { ANCHO_BARRA_LATERAL } from '../../constants/panel';
 import { activarAvisos, useAbrirPedidosAlTocarAviso } from '../../services/notificaciones';
-import { usePedidosEnVivo, usePedidosEnVivoStore } from '../../stores/usePedidosEnVivo';
-
-type Icono = keyof typeof Ionicons.glyphMap;
-
-function iconoTab(nombre: Icono) {
-  return ({ color, size }: { color: ColorValue; size: number }) => <Ionicons name={nombre} size={size} color={color} />;
-}
+import { useLocalEnVivo } from '../../stores/useLocalStore';
+import { usePedidosEnVivo } from '../../stores/usePedidosEnVivo';
+import { useRellenosEnVivo } from '../../stores/useRellenosStore';
+import { useSesionStore } from '../../stores/useSesionStore';
 
 export default function TabsLayout() {
   usePedidosEnVivo();
+  useRellenosEnVivo();
+  useLocalEnVivo();
 
   // Push de pedidos nuevos: registra este celular y, al tocar un aviso,
   // abre la pestaña de pedidos.
@@ -23,33 +24,31 @@ export default function TabsLayout() {
   useEffect(() => {
     void activarAvisos();
   }, []);
-  const porAceptar = usePedidosEnVivoStore((s) => s.pedidos.filter((p) => p.estado === 'por_aceptar').length);
+
+  const { width } = useWindowDimensions();
+  const lateral = width >= ANCHO_BARRA_LATERAL;
+  const esDuena = useSesionStore((s) => s.perfil?.rol === 'dueña');
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Tabs
+        tabBar={(props) => <BarraPanel {...props} lateral={lateral} />}
         screenOptions={{
-          header: ({ options }) => <EncabezadoBandera titulo={options.title} />,
+          tabBarPosition: lateral ? 'left' : 'bottom',
+          header: ({ options }) => <CabezalPanel titulo={options.title} />,
           sceneStyle: { backgroundColor: colors.background },
-          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-          tabBarActiveTintColor: colors.acento,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 12 },
         }}
       >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: 'Pedidos en curso',
-            tabBarLabel: 'Pedidos',
-            tabBarIcon: iconoTab('receipt-outline'),
-            tabBarBadge: porAceptar > 0 ? porAceptar : undefined,
-            tabBarBadgeStyle: { backgroundColor: colors.rojo, color: '#fff', fontFamily: fonts.bold },
-          }}
-        />
-        <Tabs.Screen name="menu" options={{ title: 'Menú', tabBarIcon: iconoTab('fast-food-outline') }} />
-        <Tabs.Screen name="resumen" options={{ title: 'Resumen del día', tabBarLabel: 'Resumen', tabBarIcon: iconoTab('stats-chart-outline') }} />
-        <Tabs.Screen name="ajustes" options={{ title: 'Ajustes', tabBarIcon: iconoTab('settings-outline') }} />
+        <Tabs.Screen name="index" options={{ title: 'Pedidos' }} />
+        <Tabs.Screen name="menu" options={{ title: 'Menú' }} />
+        <Tabs.Screen name="rellenos" options={{ title: 'Rellenos' }} />
+        <Tabs.Screen name="ajustes" options={{ title: 'Ajustes' }} />
+        {/* Las ventas y las promociones son solo de la dueña; la base tampoco se las da a recepción. */}
+        <Tabs.Protected guard={esDuena}>
+          <Tabs.Screen name="tablero" options={{ title: 'Tablero' }} />
+          <Tabs.Screen name="promociones" options={{ title: 'Promociones' }} />
+          <Tabs.Screen name="resumen" options={{ title: 'Historial de pedidos' }} />
+        </Tabs.Protected>
       </Tabs>
       <AvisoNuevoPedido />
     </View>

@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Ingrediente, Producto } from '@sabor/types';
 import { crearIngrediente, marcarIngredienteAgotado, mensajeError } from '@sabor/api-client';
-import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, radii, spacing, Switch, Text, TextInput } from '@sabor/ui';
+import { estadoDisponibilidad } from '@sabor/utils';
+
+import { useRellenosStore } from '../stores/useRellenosStore';
 
 // RF-12: disponibilidad de ingredientes. Al marcar uno agotado se ocultan
 // los productos que lo usan y se deshabilita esa opción en los combos.
@@ -33,12 +36,41 @@ export function IngredientesPanel({
       (p) => p.ingredientes?.includes(id) || p.gruposOpciones?.some((g) => g.opciones.some((o) => o.ingredientes?.includes(id)))
     ).length;
 
+  const rellenos = useRellenosStore((s) => s.rellenos);
+  const nombre = (id: string) => ingredientes.find((i) => i.id === id)?.nombre.toLowerCase() ?? '';
+
+  // Los que lo llevan siempre, y si hoy se venden o por qué no.
+  const llevan = (id: string) =>
+    productos
+      .filter((p) => p.ingredientes?.includes(id))
+      .map((p) => {
+        const faltan = (p.ingredientes ?? []).filter((x) => ingredientes.some((i) => i.id === x && i.agotado));
+        const estado = estadoDisponibilidad(p);
+        const texto = faltan.length
+          ? `Falta ${faltan.map(nombre).join(' y ')}`
+          : estado === 'disponible'
+            ? 'Se vende'
+            : estado === 'sin_stock_hoy'
+              ? 'Sin stock hoy'
+              : 'Desactivado';
+        return { id: p.id, nombre: p.nombre, seVende: texto === 'Se vende', texto };
+      });
+
+  const cambiar = (i: Ingrediente, hay: boolean) => {
+    if (hay && rellenos.some((r) => r.id === i.id && r.agotadoSolo)) {
+      setError(`No queda ${i.nombre.toLowerCase()}. Cargá cuánto hay en Rellenos y vuelve solo.`);
+      return;
+    }
+    void ejecutar(() => marcarIngredienteAgotado(i.id, !hay));
+  };
+
   const agotados = ingredientes.filter((i) => i.agotado).length;
 
   return (
     <ScrollView contentContainerStyle={styles.contenido}>
       <Text style={styles.ayuda}>
-        Al marcar un ingrediente como agotado se ocultan los productos que lo usan y se deshabilita esa opción en los combos.
+        Si apagás un relleno se apagan todos los productos que lo llevan, y en los combos no se puede elegir. Al prenderlo
+        vuelven solos.
       </Text>
       {agotados > 0 ? (
         <Text style={styles.resumen}>
@@ -51,7 +83,8 @@ export function IngredientesPanel({
         {ingredientes.map((i) => {
           const n = usos(i.id);
           return (
-            <View key={i.id} style={[styles.fila, i.agotado && styles.filaAgotada]}>
+            <View key={i.id} style={[styles.tarjeta, i.agotado && styles.filaAgotada]}>
+              <View style={styles.fila}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.nombre, i.agotado && styles.tachado]}>{i.nombre}</Text>
                 <Text style={styles.detalle}>{n === 1 ? 'Lo usa 1 producto' : `Lo usan ${n} productos`}</Text>
@@ -61,10 +94,19 @@ export function IngredientesPanel({
               </Text>
               <Switch
                 value={!i.agotado}
-                onValueChange={(hay) => void ejecutar(() => marcarIngredienteAgotado(i.id, !hay))}
+                onValueChange={(hay) => cambiar(i, hay)}
+                accessibilityLabel={`Hay ${i.nombre}`}
                 trackColor={{ true: colors.success, false: colors.danger }}
-                thumbColor={colors.textPrimary}
               />
+              </View>
+              {llevan(i.id).map((p) => (
+                <View key={p.id} style={styles.producto}>
+                  <Text style={[styles.productoNombre, !p.seVende && styles.tachado]} numberOfLines={1}>
+                    {p.nombre}
+                  </Text>
+                  <Text style={[styles.detalle, !p.seVende && { color: colors.danger }]}>{p.texto}</Text>
+                </View>
+              ))}
             </View>
           );
         })}
@@ -100,10 +142,18 @@ const styles = StyleSheet.create({
   resumen: { color: colors.danger, fontSize: 14, fontWeight: '600' },
   error: { color: colors.danger, textAlign: 'center' },
   lista: { gap: spacing.sm },
-  fila: {
+  fila: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  producto: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  productoNombre: { flex: 1, color: colors.textPrimary, fontSize: 14 },
+  tarjeta: {
+    gap: spacing.xs,
     backgroundColor: colors.surface,
     borderRadius: radii.md,
     borderWidth: 1,

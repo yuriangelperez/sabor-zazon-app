@@ -51,6 +51,26 @@ export async function guardarTarifaEnvio(tarifa: TarifaEnvio): Promise<void> {
   if (error) throw error;
 }
 
+// Datos para transferir y propina (solo la dueña, 0011_panel_del_local.sql).
+export async function guardarDatosTransferencia(datos: { alias: string; cvu: string; titular: string }): Promise<void> {
+  asegurarConfiguracion();
+  const { error } = await supabase
+    .from('configuracion')
+    .update({
+      alias_transferencia: datos.alias.trim() || null,
+      cvu: datos.cvu.trim() || null,
+      titular_cuenta: datos.titular.trim() || null,
+    })
+    .eq('id', 1);
+  if (error) throw error;
+}
+
+export async function guardarPropinaActiva(activa: boolean): Promise<void> {
+  asegurarConfiguracion();
+  const { error } = await supabase.from('configuracion').update({ propina_activa: activa }).eq('id', 1);
+  if (error) throw error;
+}
+
 // Busca la dirección en OpenStreetMap (Edge Function `cotizar-envio`) y
 // devuelve la distancia por calle y el costo. Con `ubicacion` (el pin que
 // marcó el cliente en el mapa) mide desde ahí en vez de buscar el texto.

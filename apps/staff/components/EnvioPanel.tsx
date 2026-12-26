@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { ConfiguracionLocal, TarifaEnvio } from '@sabor/types';
 import { guardarTarifaEnvio, mensajeError } from '@sabor/api-client';
-import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, radii, spacing, Switch, Text, TextInput } from '@sabor/ui';
 import { formatPrice } from '@sabor/utils';
 
 const soloNumeros = (v: string) => v.replace(/\D/g, '');
@@ -83,7 +83,6 @@ export function EnvioPanel({ config, onGuardado }: { config: ConfiguracionLocal;
             )
           }
           trackColor={{ true: colors.success, false: colors.surfaceAlt }}
-          thumbColor={colors.textPrimary}
           accessibilityLabel="Hacer delivery"
         />
       </View>

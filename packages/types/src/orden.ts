@@ -68,6 +68,7 @@ export interface Pedido {
   id: string;
   numero: number;
   estado: EstadoPedido;
+  clienteId: string | null; // pidió desde la app con su cuenta
   nombreCliente: string;
   celularCliente: string;
   metodoEntrega: MetodoEntrega;

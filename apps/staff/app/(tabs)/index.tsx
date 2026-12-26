@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, Pedido } from '@sabor/types';
 import { colors, radii, spacing, Text } from '@sabor/ui';
@@ -7,20 +7,24 @@ import { colors, radii, spacing, Text } from '@sabor/ui';
 import { TarjetaPedido } from '../../components/TarjetaPedido';
 import { usePedidosEnVivoStore } from '../../stores/usePedidosEnVivo';
 
-const COLUMNAS: { estado: EstadoPedido; titulo: string; color: string; vacio: string }[] = [
-  { estado: 'por_aceptar', titulo: 'Por aceptar', color: colors.acento, vacio: 'Sin pedidos nuevos' },
-  { estado: 'en_preparacion', titulo: 'En preparación', color: colors.azul, vacio: 'Nada en la cocina' },
-  { estado: 'listo', titulo: 'Listos para entregar', color: colors.success, vacio: 'Nada esperando' },
+const COLUMNAS: { estado: EstadoPedido; titulo: string; corto: string; color: string; vacio: string }[] = [
+  { estado: 'por_aceptar', titulo: 'Por aceptar', corto: 'Por aceptar', color: colors.acento, vacio: 'Sin pedidos nuevos' },
+  { estado: 'en_preparacion', titulo: 'En preparación', corto: 'Preparando', color: colors.azul, vacio: 'Nada en la cocina' },
+  { estado: 'listo', titulo: 'Listos para entregar', corto: 'Listos', color: colors.success, vacio: 'Nada esperando' },
 ];
 
-// RF-09: tablero de pedidos en curso, en tiempo real.
-export default function Tablero() {
+// Con menos ancho que esto se ve una sola columna por vez.
+const ANCHO_TRES_COLUMNAS = 760;
+
+// RF-09: pedidos en curso, en tiempo real. En la compu, las tres columnas; en
+// el celular, una por pantalla y se pasa deslizando o tocando su nombre.
+export default function Pedidos() {
   const { pedidos, cargando, error, cargar } = usePedidosEnVivoStore();
-  const { width } = useWindowDimensions();
+  const [ancho, setAncho] = useState(0);
+  const deslizable = useRef<ScrollView>(null);
   const [pestana, setPestana] = useState<EstadoPedido>('por_aceptar');
   const [refrescando, setRefrescando] = useState(false);
   const [, setTic] = useState(0);
-  const ancho = width >= 900;
 
   // Actualiza "hace X min" y el aviso de demora.
   useEffect(() => {
@@ -38,8 +42,13 @@ export default function Tablero() {
 
   const porEstado = (estado: EstadoPedido) => pedidos.filter((p) => p.estado === estado);
 
+  const irA = (estado: EstadoPedido) => {
+    setPestana(estado);
+    deslizable.current?.scrollTo({ x: COLUMNAS.findIndex((c) => c.estado === estado) * ancho, animated: true });
+  };
+
   return (
-    <View style={styles.pantalla}>
+    <View style={styles.pantalla} onLayout={(e) => setAncho(e.nativeEvent.layout.width)}>
       {error ? (
         <View style={styles.error}>
           <Ionicons name="warning-outline" size={18} color={colors.textPrimary} />
@@ -47,7 +56,7 @@ export default function Tablero() {
         </View>
       ) : null}
 
-      {ancho ? (
+      {ancho >= ANCHO_TRES_COLUMNAS ? (
         <View style={styles.columnas}>
           {COLUMNAS.map((c) => (
             <View key={c.estado} style={styles.columna}>
@@ -67,11 +76,11 @@ export default function Tablero() {
                   key={c.estado}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: activa }}
-                  onPress={() => setPestana(c.estado)}
+                  onPress={() => irA(c.estado)}
                   style={[styles.pestana, activa && { borderBottomColor: c.color }]}
                 >
                   <Text style={[styles.pestanaTexto, activa && styles.pestanaTextoActiva]} numberOfLines={1}>
-                    {c.titulo.replace(' para entregar', '')}
+                    {c.corto}
                   </Text>
                   <View style={[styles.contador, { backgroundColor: cantidad > 0 ? c.color : colors.surfaceAlt }]}>
                     <Text style={[styles.contadorTexto, cantidad > 0 && { color: colors.sobreAcento }]}>{cantidad}</Text>
@@ -80,12 +89,23 @@ export default function Tablero() {
               );
             })}
           </View>
-          <ListaPedidos
-            pedidos={porEstado(pestana)}
-            vacio={COLUMNAS.find((c) => c.estado === pestana)!.vacio}
-            refrescando={refrescando}
-            onRefrescar={refrescar}
-          />
+          <ScrollView
+            ref={deslizable}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={32}
+            onScroll={(e) => {
+              const visible = COLUMNAS[Math.round(e.nativeEvent.contentOffset.x / Math.max(1, ancho))];
+              if (visible && visible.estado !== pestana) setPestana(visible.estado);
+            }}
+          >
+            {COLUMNAS.map((c) => (
+              <View key={c.estado} style={{ width: ancho }}>
+                <ListaPedidos pedidos={porEstado(c.estado)} vacio={c.vacio} refrescando={refrescando} onRefrescar={refrescar} />
+              </View>
+            ))}
+          </ScrollView>
         </>
       )}
     </View>

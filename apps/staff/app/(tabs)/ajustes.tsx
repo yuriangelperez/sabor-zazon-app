@@ -1,44 +1,33 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import type { ConfiguracionLocal } from '@sabor/types';
-import { getConfiguracion, guardarHorario, mensajeError, pausarRecepcion, suscribirConfiguracion } from '@sabor/api-client';
-import { Button, colors, radii, Selector, spacing, Text, TextInput } from '@sabor/ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { guardarHorario, mensajeError, pausarRecepcion } from '@sabor/api-client';
+import { Button, colors, radii, Selector, spacing, Switch, Text, TextInput } from '@sabor/ui';
 import { describirMomento, estaAbierto, HORAS_DEL_DIA, pausaVigente } from '@sabor/utils';
 
+import { CobrosPanel } from '../../components/CobrosPanel';
 import { EnvioPanel } from '../../components/EnvioPanel';
 import { activarAvisos, pedirPermisoEscritorio, useAvisosStore } from '../../services/notificaciones';
+import { useLocalStore } from '../../stores/useLocalStore';
 import { useRepartidorStore } from '../../stores/useRepartidorStore';
 import { useSesionStore } from '../../stores/useSesionStore';
 
 // RF-13 (cerrar tienda), tarifa de envío por km, avisos y cuenta. Los ingredientes agotados están en Menú.
 export default function Ajustes() {
   const { perfil, salir } = useSesionStore();
+  const esDuena = perfil?.rol === 'dueña';
   const avisos = useAvisosStore();
   const { whatsapp: whatsappRepartidor, setWhatsapp: setWhatsappRepartidor } = useRepartidorStore();
-  const [config, setConfig] = useState<ConfiguracionLocal | null>(null);
+  const { config, cargar, error: errorConfig } = useLocalStore();
   const [mensajePausa, setMensajePausa] = useState('');
   const [horario, setHorario] = useState<{ apertura: string; cierre: string } | null>(null);
   const [, setTic] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const cargar = useCallback(async () => {
-    try {
-      setConfig(await getConfiguracion());
-    } catch (err) {
-      setError(mensajeError(err));
-    }
-  }, []);
-
+  // Recalcula cada minuto: el local abre y cierra solo con el horario.
   useEffect(() => {
-    void cargar();
-    const desuscribir = suscribirConfiguracion(() => void cargar());
-    // Recalcula cada minuto: el local abre y cierra solo con el horario.
     const intervalo = setInterval(() => setTic((t) => t + 1), 60_000);
-    return () => {
-      desuscribir();
-      clearInterval(intervalo);
-    };
-  }, [cargar]);
+    return () => clearInterval(intervalo);
+  }, []);
 
   const ejecutar = async (accion: () => Promise<unknown>) => {
     setError(null);
@@ -59,7 +48,7 @@ export default function Ajustes() {
 
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error || errorConfig ? <Text style={styles.error}>{error ?? errorConfig}</Text> : null}
 
       <Seccion titulo="Recepción de pedidos">
         {config ? (
@@ -80,7 +69,6 @@ export default function Ajustes() {
                 value={!cerradoAMano}
                 onValueChange={(recibir) => void ejecutar(() => pausarRecepcion(!recibir, mensajePausa.trim() || undefined))}
                 trackColor={{ true: colors.success, false: colors.danger }}
-                thumbColor={colors.textPrimary}
               />
             </Fila>
             <Text style={styles.ayuda}>
@@ -143,11 +131,21 @@ export default function Ajustes() {
         )}
       </Seccion>
 
-      <Seccion titulo="Envíos">
-        {config ? <EnvioPanel config={config} onGuardado={cargar} /> : <Text style={styles.ayuda}>Cargando…</Text>}
+      {esDuena && config ? (
+        <>
+          <Seccion titulo="Envíos">
+            <EnvioPanel config={config} onGuardado={cargar} />
+          </Seccion>
+          <Seccion titulo="Cobros">
+            <CobrosPanel config={config} onGuardado={cargar} />
+          </Seccion>
+        </>
+      ) : null}
+
+      <Seccion titulo="WhatsApp del repartidor">
         <Text style={styles.ayuda}>
-          WhatsApp del repartidor (con código de país, ej. 5491112345678). Con "Pedido listo", el botón "Avisar al delivery"
-          abre ese chat; si queda vacío, elegís el contacto cada vez.
+          Con código de país (ej. 5491112345678). El botón "Avisar al delivery" de cada pedido abre ese chat; si queda
+          vacío, elegís el contacto cada vez. Se guarda en este dispositivo.
         </Text>
         <TextInput
           value={whatsappRepartidor}
@@ -197,6 +195,11 @@ export default function Ajustes() {
         <Text style={styles.cuenta}>{perfil?.nombre ?? perfil?.email}</Text>
         <Text style={styles.ayuda}>
           {perfil?.email} · {perfil?.rol === 'dueña' ? 'Dueña' : 'Recepción'}
+        </Text>
+        <Text style={styles.ayuda}>
+          {esDuena
+            ? 'Ves todo el panel. Recepción no ve las ventas, las promociones, los envíos ni los datos bancarios.'
+            : 'Ves los pedidos, el menú y los rellenos. Las ventas las ve solo la dueña.'}
         </Text>
         <Button label="Cerrar sesión" variante="contorno" onPress={() => void salir()} />
       </Seccion>

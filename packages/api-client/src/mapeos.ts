@@ -137,6 +137,7 @@ export interface PedidoRow {
   id: string;
   numero: number;
   estado: Pedido['estado'];
+  cliente_id?: string | null;
   nombre_cliente: string;
   celular_cliente: string;
   metodo_entrega: Pedido['metodoEntrega'];
@@ -182,6 +183,7 @@ export function pedidoDesdeRow(r: PedidoRow): Pedido {
     id: r.id,
     numero: r.numero,
     estado: r.estado,
+    clienteId: r.cliente_id ?? null,
     nombreCliente: r.nombre_cliente,
     celularCliente: r.celular_cliente,
     metodoEntrega: r.metodo_entrega,

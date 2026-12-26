@@ -1,5 +1,5 @@
-import { StyleSheet, Switch, View } from 'react-native';
-import { acentoAlpha, colors, radii, Text } from '@sabor/ui';
+import { StyleSheet, View } from 'react-native';
+import { acentoAlpha, colors, radii, Switch, Text } from '@sabor/ui';
 
 import { useAvisos } from '../hooks/useAvisos';
 

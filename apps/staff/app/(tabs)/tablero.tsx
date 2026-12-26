@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import type { NumerosTablero } from '@sabor/types';
+import { getTablero, mensajeError, suscribirPedidos } from '@sabor/api-client';
+import { Chip, colors, radii, spacing, Text } from '@sabor/ui';
+import { cantidadConUnidad, formatPrice, quedaPoco } from '@sabor/utils';
+
+import { Caja } from '../../components/Caja';
+import { GraficoVentas } from '../../components/GraficoVentas';
+import { COLOR_POCO, COLORES_GRAFICO } from '../../constants/panel';
+import { useRellenosStore } from '../../stores/useRellenosStore';
+import { armarSerie, calcularPeriodo, compararCon, type Periodo } from '../../services/periodos';
+
+const PERIODOS: { id: Periodo; label: string }[] = [
+  { id: 'hoy', label: 'Hoy' },
+  { id: 'semana', label: 'Semana' },
+  { id: 'mes', label: 'Mes' },
+];
+const SUBE = '#5CC98A';
+const BAJA = '#F2A29A';
+
+// Solo la dueña: ventas del período contra el anterior a esta misma altura.
+export default function Tablero() {
+  const [periodo, setPeriodo] = useState<Periodo>('hoy');
+  const [datos, setDatos] = useState<{ periodo: Periodo; ahora: NumerosTablero; antes: NumerosTablero } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rellenos = useRellenosStore((s) => s.rellenos);
+
+  const cargar = useCallback(async () => {
+    const p = calcularPeriodo(periodo, new Date());
+    const [ahora, antes] = await Promise.all([
+      getTablero(p.desde, p.hasta, periodo === 'hoy' ? 'hora' : 'dia'),
+      getTablero(p.antesDesde, p.antesHasta, 'dia'),
+    ]);
+    return { periodo, ahora, antes };
+  }, [periodo]);
+
+  useEffect(() => {
+    let vigente = true; // si se cambia de período antes de que llegue la respuesta
+    const traer = () =>
+      cargar()
+        .then((d) => {
+          if (!vigente) return;
+          setDatos(d);
+          setError(null);
+        })
+        .catch((err) => vigente && setError(mensajeError(err)));
+    void traer();
+    const desuscribir = suscribirPedidos(() => void traer());
+    return () => {
+      vigente = false;
+      desuscribir();
+    };
+  }, [cargar]);
+
+  const p = useMemo(() => calcularPeriodo(datos?.periodo ?? 'hoy', new Date()), [datos]);
+  if (!datos) {
+    return error ? (
+      <Text style={[styles.error, { padding: spacing.md }]}>{error}</Text>
+    ) : (
+      <ActivityIndicator color={colors.acento} style={{ marginTop: spacing.xl }} />
+    );
+  }
+
+  const { ahora, antes } = datos;
+  const ticket = (n: NumerosTablero) => (n.pedidos ? Math.round(n.ventas / n.pedidos) : 0);
+  const topeVendidos = Math.max(1, ...ahora.masVendidos.map((x) => x.cantidad));
+  const indicadores = [
+    { nombre: 'Ventas', valor: formatPrice(ahora.ventas), delta: compararCon(ahora.ventas, antes.ventas), destacado: true },
+    { nombre: 'Pedidos', valor: String(ahora.pedidos), delta: compararCon(ahora.pedidos, antes.pedidos) },
+    { nombre: 'Promedio por pedido', valor: formatPrice(ticket(ahora)), delta: compararCon(ticket(ahora), ticket(antes)) },
+    { nombre: 'Cancelados', valor: String(ahora.cancelados), delta: null },
+  ];
+
+  return (
+    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <View style={styles.periodos}>
+        {PERIODOS.map((x) => (
+          <Chip key={x.id} label={x.label} selected={periodo === x.id} onPress={() => setPeriodo(x.id)} />
+        ))}
+        <Text style={styles.detalle}>{p.fecha}</Text>
+      </View>
+
+      <View style={styles.grilla}>
+        {indicadores.map((k) => (
+          <View key={k.nombre} style={styles.indicador}>
+            <Text style={styles.detalle}>{k.nombre}</Text>
+            <Text style={[styles.valor, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
+              {k.valor}
+            </Text>
+            {k.delta ? (
+              <Text style={styles.delta}>
+                <Text style={{ color: k.delta.startsWith('−') ? BAJA : SUBE, fontWeight: '700' }}>{k.delta}</Text> {p.contra}
+              </Text>
+            ) : (
+              <Text style={styles.delta}>{k.nombre === 'Cancelados' ? `Antes: ${antes.cancelados}` : 'Sin ventas para comparar'}</Text>
+            )}
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.grilla}>
+        <GraficoVentas
+          key={datos.periodo}
+          titulo={datos.periodo === 'hoy' ? 'Ventas por hora' : 'Ventas por día'}
+          serie={armarSerie(datos.periodo, ahora.serie, new Date())}
+          style={styles.ancha}
+        />
+        <Caja
+          titulo="Rellenos disponibles"
+          icono="layers-outline"
+          style={styles.angosta}
+          derecha={<Enlace texto="Ver todo" onPress={() => router.navigate('/rellenos')} />}
+        >
+          {rellenos.map((r) => (
+            <View key={r.id} style={styles.renglon}>
+              <Text style={[styles.fuerte, { flex: 1 }]}>{r.nombre}</Text>
+              {quedaPoco(r) ? (
+                <>
+                  <Ionicons name="warning-outline" size={15} color={COLOR_POCO} />
+                  <Text style={[styles.detalle, { color: COLOR_POCO }]}>{r.agotadoSolo ? 'Agotado' : 'Queda poco'}</Text>
+                </>
+              ) : null}
+              <Text style={styles.texto}>{r.cantidad == null ? 'Sin contar' : cantidadConUnidad(r.unidad, r.cantidad)}</Text>
+            </View>
+          ))}
+        </Caja>
+      </View>
+
+      <View style={styles.grilla}>
+        <Caja titulo="Lo más vendido" icono="flame-outline" style={styles.tercio}>
+          {ahora.masVendidos.length === 0 ? <Text style={styles.detalle}>Todavía no hay ventas.</Text> : null}
+          {ahora.masVendidos.map((x) => (
+            <View key={x.nombre} style={{ gap: 4 }}>
+              <View style={styles.renglon}>
+                <Text style={[styles.texto, { flex: 1 }]} numberOfLines={1}>
+                  {x.nombre}
+                </Text>
+                <Text style={styles.fuerte}>{x.cantidad}</Text>
+              </View>
+              <View style={[styles.barra, { width: `${(x.cantidad / topeVendidos) * 100}%` }]} />
+            </View>
+          ))}
+        </Caja>
+        <Caja titulo="Medios de pago" icono="card-outline" style={styles.tercio}>
+          <Reparto
+            partes={[
+              ['Transferencia', ahora.pagos.billetera_virtual_alias],
+              ['Efectivo', ahora.pagos.efectivo],
+              ['Mercado Pago', ahora.pagos.billetera_virtual_checkout],
+              ['Tarjeta', ahora.pagos.tarjeta],
+            ]}
+          />
+        </Caja>
+        <Caja titulo="Entrega" icono="bicycle-outline" style={styles.tercio}>
+          <Reparto
+            partes={[
+              ['Delivery', ahora.entregas.delivery],
+              ['Retiro en el local', ahora.entregas.retiro_local],
+            ]}
+          />
+        </Caja>
+      </View>
+
+      <Pressable accessibilityRole="link" onPress={() => router.navigate('/resumen')} style={styles.historial}>
+        <Ionicons name="document-text-outline" size={20} color={colors.acento} />
+        <Text style={[styles.fuerte, { flex: 1 }]}>Ver todos los pedidos</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={12}>
+      <Text style={styles.enlace}>{texto}</Text>
+    </Pressable>
+  );
+}
+
+// Una barra partida en colores fijos (cada medio conserva el suyo) con su leyenda.
+function Reparto({ partes }: { partes: [string, number | undefined][] }) {
+  const total = partes.reduce((acc, [, n]) => acc + (n ?? 0), 0);
+  if (!total) return <Text style={styles.detalle}>Todavía no hay pedidos.</Text>;
+  return (
+    <>
+      <View style={styles.reparto} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {partes.map(([nombre, n], i) =>
+          n ? <View key={nombre} style={{ flex: n, borderRadius: 4, backgroundColor: COLORES_GRAFICO[i] }} /> : null
+        )}
+      </View>
+      {partes.map(([nombre, n = 0], i) => (
+        <View key={nombre} style={styles.renglon}>
+          <View style={[styles.muestra, { backgroundColor: COLORES_GRAFICO[i] }]} />
+          <Text style={[styles.texto, { flex: 1 }]}>{nombre}</Text>
+          <Text style={styles.fuerte}>{Math.round((n / total) * 100)}%</Text>
+          <Text style={[styles.detalle, { width: 76, textAlign: 'right' }]}>{n === 1 ? '1 pedido' : `${n} pedidos`}</Text>
+        </View>
+      ))}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  pantalla: { flex: 1, backgroundColor: colors.background },
+  contenido: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl, maxWidth: 1240 },
+  error: { color: colors.danger },
+  periodos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  grilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  indicador: {
+    flexGrow: 1,
+    flexBasis: 150,
+    gap: 2,
+    padding: 14,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  valor: { color: colors.textPrimary, fontSize: 23, fontWeight: '700' },
+  delta: { color: colors.textSecondary, fontSize: 12 },
+  ancha: { flexGrow: 1.75, flexBasis: 320, minWidth: 0 },
+  angosta: { flexGrow: 1, flexBasis: 280 },
+  tercio: { flexGrow: 1, flexBasis: 260 },
+  renglon: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  barra: { height: 10, minWidth: 2, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: colors.acento },
+  reparto: { flexDirection: 'row', gap: 2, height: 28 },
+  muestra: { width: 12, height: 12, borderRadius: 3 },
+  historial: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 52,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  texto: { color: colors.textPrimary, fontSize: 14 },
+  fuerte: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
+  detalle: { color: colors.textSecondary, fontSize: 13 },
+  enlace: { color: colors.acento, fontSize: 14, fontWeight: '600' },
+});

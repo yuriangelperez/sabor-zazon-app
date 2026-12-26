@@ -10,3 +10,4 @@ export * from './imagenes';
 export * from './mapa/VerEnMapa';
 export * from './mapa/MapaItem';
 export * from './mapa/ubicacion';
+export * from './Switch';

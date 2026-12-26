@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -14,7 +14,7 @@ import {
   mensajeError,
   subirImagenProducto,
 } from '@sabor/api-client';
-import { Button, Chip, colors, fuenteImagen, QuantityStepper, radii, Selector, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, Chip, colors, fuenteImagen, QuantityStepper, radii, Selector, spacing, Switch, Text, TextInput } from '@sabor/ui';
 import {
   CATEGORIAS_MOMENTO,
   gruposParaProducto,
@@ -278,7 +278,6 @@ export default function EditorProducto() {
               value={form.esCombo}
               onValueChange={(v) => cambiarOpciones('esCombo', v)}
               trackColor={{ true: colors.acento, false: colors.surfaceAlt }}
-              thumbColor={colors.textPrimary}
             />
           </View>
           {form.esCombo ? (

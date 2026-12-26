@@ -96,6 +96,7 @@ export async function getPedidosDesde(desde: Date): Promise<Pedido[]> {
 // el resumen avisa que el período puede estar incompleto y las métricas
 // podrían subcontar. Así no dependemos de un tope invisible del servidor.
 export const LIMITE_PEDIDOS_RANGO = 5000;
+const PAGINA_PEDIDOS = 1000;
 
 // Resumen de pedidos: todos los estados entre dos fechas (el límite superior
 // es exclusivo). Para los filtros por día/semana/mes/rango del resumen de
@@ -103,16 +104,23 @@ export const LIMITE_PEDIDOS_RANGO = 5000;
 // historial y filtrarlo en la app.
 export async function getPedidosEntre(desde: Date, hasta: Date): Promise<Pedido[]> {
   asegurarConfiguracion();
-  const { data, error } = await supabase
-    .from('pedidos')
-    .select(COLUMNAS_PEDIDO)
-    .gte('creado_en', desde.toISOString())
-    .lt('creado_en', hasta.toISOString())
-    .in('pago_estado', PAGOS_VISIBLES)
-    .order('creado_en', { ascending: false })
-    .limit(LIMITE_PEDIDOS_RANGO);
-  if (error) throw error;
-  return (data as PedidoRow[]).map(pedidoDesdeRow);
+  // Supabase devuelve como mucho 1000 filas por consulta: se piden de a páginas.
+  const filas: PedidoRow[] = [];
+  while (filas.length < LIMITE_PEDIDOS_RANGO) {
+    const { data, error } = await supabase
+      .from('pedidos')
+      .select(COLUMNAS_PEDIDO)
+      .gte('creado_en', desde.toISOString())
+      .lt('creado_en', hasta.toISOString())
+      .in('pago_estado', PAGOS_VISIBLES)
+      .order('creado_en', { ascending: false })
+      .order('id')
+      .range(filas.length, filas.length + PAGINA_PEDIDOS - 1);
+    if (error) throw error;
+    filas.push(...(data as PedidoRow[]));
+    if (data.length < PAGINA_PEDIDOS) break;
+  }
+  return filas.map(pedidoDesdeRow);
 }
 
 // RF-11: aceptar, marcar listo, entregado/retirado, rechazar.

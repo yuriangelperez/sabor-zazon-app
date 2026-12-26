@@ -1,7 +1,7 @@
 import { Linking, Platform, Share } from 'react-native';
 import type { Pedido } from '@sabor/types';
 import { direccionExactaPedido, urlGoogleMaps } from '@sabor/ui';
-import { enlaceWhatsApp } from '@sabor/utils';
+import { enlaceWhatsApp, faltaConfirmarTransferencia, formatPrice, numeroPedido } from '@sabor/utils';
 
 import { CONTEXTO_MAPA } from '../constants/mapa';
 
@@ -24,6 +24,7 @@ export function mensajeDelivery(pedido: Pedido) {
     `Dirección: ${direccion}`,
     `Mapa: ${urlGoogleMaps(consultaMapaPedido(pedido))}`,
   ];
+  lineas.push(pedido.metodoPago === 'efectivo' ? `Cobrar: ${formatPrice(pedido.total)} en efectivo` : 'Ya está pagado');
   if (pedido.observaciones?.trim()) {
     lineas.push(`Observaciones: ${pedido.observaciones.trim()}`);
   }
@@ -42,19 +43,32 @@ export async function compartirConDelivery(pedido: Pedido) {
   }
 }
 
-// "Pedido listo": abre WhatsApp con el mensaje armado; quien lo toca solo tiene que enviarlo.
+// Abre WhatsApp con el mensaje armado; quien lo toca solo tiene que enviarlo.
 const urlWhatsapp = (mensaje: string, numero?: string) =>
   `https://wa.me/${numero ?? ''}?text=${encodeURIComponent(mensaje)}`;
 
-export function mensajeClienteListo(pedido: Pedido) {
+/** El mensaje para el cliente según cómo va el pedido. */
+export function mensajeCliente(pedido: Pedido) {
+  const numero = numeroPedido(pedido.numero);
+  const saludo = `¡Hola ${pedido.nombreCliente}!`;
+  if (faltaConfirmarTransferencia(pedido.estado, pedido.transferencia)) {
+    return `${saludo} Todavía no nos llegó tu transferencia de ${formatPrice(pedido.total)} por el pedido ${numero}. ¿Nos mandás el comprobante?`;
+  }
+  if (pedido.estado === 'por_aceptar') return `${saludo} Recibimos tu pedido ${numero}. En un ratito te lo confirmamos.`;
+  if (pedido.estado === 'en_preparacion') return `${saludo} Ya estamos preparando tu pedido ${numero}.`;
   const detalle =
     pedido.metodoEntrega === 'delivery' ? 'Sale en camino a tu dirección.' : 'Ya podés pasar a retirarlo por el local.';
-  return `¡Hola ${pedido.nombreCliente}! Tu pedido de Sabor y Sazón está listo 🎉 ${detalle}`;
+  return `${saludo} Tu pedido de Sabor y Sazón está listo 🎉 ${detalle}`;
 }
 
-export const avisarClienteListo = (pedido: Pedido) =>
-  Linking.openURL(enlaceWhatsApp(pedido.celularCliente, mensajeClienteListo(pedido)));
+export const avisarCliente = (pedido: Pedido) =>
+  Linking.openURL(enlaceWhatsApp(pedido.celularCliente, mensajeCliente(pedido)));
 
 /** Avisa al repartidor (con su número guardado, o eligiendo el contacto si no hay). */
-export const avisarDeliveryListo = (pedido: Pedido, numeroRepartidor?: string) =>
-  Linking.openURL(urlWhatsapp(`${mensajeDelivery(pedido)}\n\n✅ El pedido está listo para retirar.`, numeroRepartidor || undefined));
+export const avisarDelivery = (pedido: Pedido, numeroRepartidor?: string) =>
+  Linking.openURL(
+    urlWhatsapp(
+      `${mensajeDelivery(pedido)}\n\n${pedido.estado === 'listo' ? '✅ El pedido está listo para retirar.' : '⏳ Sale en un rato.'}`,
+      numeroRepartidor || undefined
+    )
+  );

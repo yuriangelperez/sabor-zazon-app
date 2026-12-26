@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { supabaseConfigurado } from '@sabor/api-client';
-import { Button, colors, EncabezadoBandera, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
 
 import { useSesionStore } from '../stores/useSesionStore';
 
@@ -23,11 +23,10 @@ export default function Login() {
 
   return (
     <View style={styles.pantalla}>
-      <EncabezadoBandera titulo="Sabor y Sazón · Recepción" />
       <KeyboardAvoidingView style={styles.centro} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.tarjeta}>
           <Image source={logo} style={styles.logo} />
-          <Text style={styles.titulo}>Portal de recepción</Text>
+          <Text style={styles.titulo}>Panel del local</Text>
           <Text style={styles.subtitulo}>Ingresá con el usuario que te dio la dueña.</Text>
 
           {!supabaseConfigurado ? (
