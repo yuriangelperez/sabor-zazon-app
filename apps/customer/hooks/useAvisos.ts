@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { mensajeError } from '@sabor/api-client';
 
 import { apagarAvisos, leerAvisos, prenderAvisos, type EstadoAvisos } from '../services/avisos';
@@ -18,6 +19,11 @@ export function useAvisos() {
 
   useEffect(() => {
     leer().catch(() => setEstado('sin_soporte')); // sin conexión, o la base todavía no los tiene
+    // Al volver de los ajustes del celular, donde se permiten o se bloquean.
+    const escucha = AppState.addEventListener('change', (s) => {
+      if (s === 'active') leer().catch(() => {});
+    });
+    return () => escucha.remove();
   }, [leer]);
 
   const cambiar = async (tarea: () => Promise<void>) => {
