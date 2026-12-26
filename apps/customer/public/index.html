@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Pedí arepas, empanadas y tequeños venezolanos en Manuel Alberti, Del Viso y Tortuguitas." />
+    <meta name="theme-color" content="#09090b" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/iconos/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Sabor y Sazón" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #09090b;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+    <script>
+      // El navegador ofrece instalar apenas carga, antes que la app: se guarda
+      // para usarlo desde el botón "Instalar la app" (hooks/useInstalacion).
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.saborInstalar = e;
+        window.dispatchEvent(new Event('sabor-instalar'));
+      });
+    </script>
+  </head>
+  <body>
+    <noscript>Activá JavaScript en tu navegador para hacer tu pedido.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

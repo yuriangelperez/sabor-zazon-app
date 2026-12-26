@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +7,7 @@ import { colors, useFuentesSabor } from '@sabor/ui';
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
 import { BotonPedido } from '../components/BotonPedido';
 import { Encabezado } from '../components/Encabezado';
+import { registrarServiceWorker } from '../services/serviceWorker';
 
 const HOME = 'index';
 const CARRITO = '(shop)/carrito';
@@ -14,6 +16,7 @@ const SIN_CARRITO = [CARRITO, '(shop)/checkout', '(shop)/pedido/[id]', '(shop)/m
 
 export default function RootLayout() {
   const fuentesListas = useFuentesSabor();
+  useEffect(registrarServiceWorker, []);
 
   if (!fuentesListas) {
     return <View style={{ flex: 1, backgroundColor: colors.background }} />;
@@ -53,6 +56,7 @@ export default function RootLayout() {
         <Stack.Screen name={CARRITO} options={{ title: 'Tu pedido' }} />
         <Stack.Screen name="(shop)/checkout" options={{ title: 'Finalizar pedido' }} />
         <Stack.Screen name="(shop)/pedido/[id]" options={{ title: 'Tu pedido' }} />
+        <Stack.Screen name="(shop)/instalar" options={{ title: 'Instalar la app' }} />
         <Stack.Screen name="(shop)/mis-pedidos" options={{ title: 'Mis pedidos' }} />
       </Stack>
     </>
