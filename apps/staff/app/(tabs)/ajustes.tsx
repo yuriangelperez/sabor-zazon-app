@@ -1,22 +1,29 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { guardarHorario, mensajeError, pausarRecepcion } from '@sabor/api-client';
-import { Button, colors, radii, Selector, spacing, Switch, Text, TextInput } from '@sabor/ui';
+import { Button, colors, Text } from '@sabor/ui';
 import { describirMomento, estaAbierto, HORAS_DEL_DIA, pausaVigente } from '@sabor/utils';
 
+import { Caja } from '../../components/Caja';
 import { CobrosPanel } from '../../components/CobrosPanel';
-import { EnvioPanel } from '../../components/EnvioPanel';
+import { Desplegable } from '../../components/Desplegable';
+import { EnvioPanel, WhatsAppDelivery } from '../../components/EnvioPanel';
+import { Campo, Interruptor, piezas } from '../../components/piezas';
+import { usePagina } from '../../constants/panel';
 import { activarAvisos, pedirPermisoEscritorio, useAvisosStore } from '../../services/notificaciones';
 import { useLocalStore } from '../../stores/useLocalStore';
-import { useRepartidorStore } from '../../stores/useRepartidorStore';
+import { probarSonido } from '../../stores/usePedidosEnVivo';
 import { useSesionStore } from '../../stores/useSesionStore';
+import { useSonidoStore } from '../../stores/useSonidoStore';
 
 // RF-13 (cerrar tienda), tarifa de envío por km, avisos y cuenta. Los ingredientes agotados están en Menú.
 export default function Ajustes() {
   const { perfil, salir } = useSesionStore();
   const esDuena = perfil?.rol === 'dueña';
   const avisos = useAvisosStore();
-  const { whatsapp: whatsappRepartidor, setWhatsapp: setWhatsappRepartidor } = useRepartidorStore();
+  const sonido = useSonidoStore();
+  const { contenido, dosColumnas } = usePagina();
   const { config, cargar, error: errorConfig } = useLocalStore();
   const [mensajePausa, setMensajePausa] = useState('');
   const [horario, setHorario] = useState<{ apertura: string; cierre: string } | null>(null);
@@ -44,236 +51,166 @@ export default function Ajustes() {
   const apertura = horario?.apertura ?? config?.horarioApertura ?? '';
   const cierre = horario?.cierre ?? config?.horarioCierre ?? '';
   const horarioCambiado = config != null && (apertura !== config.horarioApertura || cierre !== config.horarioCierre);
-  const opcionesHora = HORAS_DEL_DIA.map((h) => ({ id: h, label: `${h} hs` }));
+  const opcionesHora = HORAS_DEL_DIA.map((h) => ({ id: h, label: h }));
+
+  const recepcion = (
+    <Caja titulo="Recepción de pedidos" icono="receipt-outline">
+      {config ? (
+        <>
+          <Text style={[piezas.texto, { fontSize: 15, fontWeight: '600' }]}>
+            {cerradoAMano
+              ? `Cerrado a mano. Abre solo ${config.pausadoHasta ? describirMomento(config.pausadoHasta) : 'cuando lo vuelvas a activar'}.`
+              : enHorario
+                ? `Abierto. Cierra solo a las ${config.horarioCierre}.`
+                : `Cerrado por horario. Abre solo a las ${config.horarioApertura}.`}
+          </Text>
+          <View style={piezas.linea}>
+            <Text style={piezas.texto}>Recibir pedidos</Text>
+            <Interruptor
+              etiqueta="Recibir pedidos"
+              valor={!cerradoAMano}
+              onCambio={(recibir) => void ejecutar(() => pausarRecepcion(!recibir, mensajePausa.trim() || undefined))}
+            />
+          </View>
+          {cerradoAMano && config.mensajePausa ? (
+            <Text style={piezas.ayuda}>Mensaje a los clientes: “{config.mensajePausa}”</Text>
+          ) : (
+            <Campo
+              etiqueta="Mensaje para los clientes al cerrar"
+              value={mensajePausa}
+              onChangeText={setMensajePausa}
+              maxLength={80}
+              placeholder="Opcional. Ej: cocina saturada"
+            />
+          )}
+        </>
+      ) : (
+        <Text style={piezas.ayuda}>Cargando…</Text>
+      )}
+    </Caja>
+  );
+
+  const atencion = config ? (
+    <Caja titulo="Horario de atención" icono="time-outline">
+      <Text style={piezas.ayuda}>Todos los días. El local abre y cierra solo.</Text>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={styles.hora}>
+          <Text style={piezas.etiqueta}>Abre</Text>
+          <Desplegable titulo="Abre" valor={apertura} opciones={opcionesHora} onChange={(h) => setHorario({ apertura: h, cierre })} />
+        </View>
+        <View style={styles.hora}>
+          <Text style={piezas.etiqueta}>Cierra</Text>
+          <Desplegable titulo="Cierra" valor={cierre} opciones={opcionesHora} onChange={(h) => setHorario({ apertura, cierre: h })} />
+        </View>
+      </View>
+      {apertura === cierre ? <Text style={piezas.error}>La hora de abrir y la de cerrar tienen que ser distintas.</Text> : null}
+      {horarioCambiado ? (
+        <View style={piezas.dosBotones}>
+          <Button label="Descartar" variante="contorno" onPress={() => setHorario(null)} style={piezas.medio} />
+          <Button
+            label="Guardar"
+            disabled={apertura === cierre}
+            onPress={() =>
+              void ejecutar(async () => {
+                await guardarHorario(apertura, cierre);
+                setHorario(null);
+              })
+            }
+            style={piezas.medio}
+          />
+        </View>
+      ) : null}
+    </Caja>
+  ) : null;
+
+  const web = Platform.OS === 'web';
+  const avisosPedidos = (
+    <Caja titulo="Avisos de pedidos" icono="notifications-outline">
+      <Text style={piezas.ayuda}>Cada pedido nuevo suena y avisa hasta que lo abrís, en cualquier pantalla del panel.</Text>
+      <View style={piezas.linea}>
+        <Text style={piezas.texto}>Sonido de pedido nuevo</Text>
+        <Interruptor etiqueta="Sonido de pedido nuevo" valor={sonido.activo} onCambio={sonido.setActivo} />
+      </View>
+      <Button
+        label="Probar"
+        variante="contorno"
+        icono={<Ionicons name="volume-high-outline" size={20} color={colors.acento} />}
+        onPress={probarSonido}
+        style={styles.boton}
+      />
+      {avisos.estado === 'activos' || avisos.estado === 'desconocido' ? null : (
+        <>
+          <Text style={piezas.ayuda}>
+            {web ? 'Para que también avise con otra ventana abierta, permití las notificaciones.' : 'Este celular no avisa con la app cerrada.'}
+            {avisos.detalle && !(web && avisos.estado === 'sin_permiso') ? ` ${avisos.detalle}` : ''}
+          </Text>
+          {avisos.estado === 'sin_permiso' ? (
+            <Button
+              label={web ? 'Activar notificaciones' : 'Abrir ajustes del celular'}
+              variante="contorno"
+              onPress={() => void (web ? pedirPermisoEscritorio() : Linking.openSettings())}
+              style={styles.boton}
+            />
+          ) : avisos.estado === 'error' ? (
+            <Button label="Reintentar" variante="contorno" onPress={() => void activarAvisos()} style={styles.boton} />
+          ) : null}
+        </>
+      )}
+    </Caja>
+  );
+
+  const cuenta = (
+    <Caja titulo="Cuenta" icono="person-outline">
+      <View>
+        <Text style={[piezas.fuerte, { fontSize: 15 }]}>{esDuena ? 'Dueña' : 'Recepción'}</Text>
+        <Text style={piezas.ayuda}>{perfil?.email}</Text>
+      </View>
+      <Text style={piezas.ayuda}>
+        {esDuena
+          ? 'Ves todo el panel. Recepción no ve las ventas, las promociones, los envíos ni los datos bancarios.'
+          : 'Ves los pedidos, el menú y los rellenos. Las ventas las ve solo la dueña.'}
+      </Text>
+      <Button
+        label="Cerrar sesión"
+        variante="contorno"
+        icono={<Ionicons name="log-out-outline" size={20} color={colors.acento} />}
+        onPress={() => void salir()}
+        style={styles.boton}
+      />
+    </Caja>
+  );
+
+  const envios =
+    esDuena && config ? (
+      <EnvioPanel config={config} onGuardado={cargar} />
+    ) : (
+      <Caja titulo="Delivery" icono="bicycle-outline">
+        <WhatsAppDelivery />
+      </Caja>
+    );
+  const cobros = esDuena && config ? <CobrosPanel config={config} onGuardado={cargar} /> : null;
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      {error || errorConfig ? <Text style={styles.error}>{error ?? errorConfig}</Text> : null}
-
-      <Seccion titulo="Recepción de pedidos">
-        {config ? (
-          <>
-            <View style={[styles.estado, cerradoAMano || !enHorario ? styles.estadoPausado : styles.estadoActivo]}>
-              <Text style={styles.estadoTexto}>
-                {cerradoAMano
-                  ? `Cerrado a mano: los clientes no pueden pedir. Se abre solo ${
-                      config.pausadoHasta ? describirMomento(config.pausadoHasta) : 'cuando lo vuelvas a activar'
-                    }.`
-                  : enHorario
-                    ? `Abierto: se están recibiendo pedidos. Cierra solo a las ${config.horarioCierre}.`
-                    : `Cerrado por horario. Abre solo a las ${config.horarioApertura}.`}
-              </Text>
-            </View>
-            <Fila texto="Recibir pedidos">
-              <Switch
-                value={!cerradoAMano}
-                onValueChange={(recibir) => void ejecutar(() => pausarRecepcion(!recibir, mensajePausa.trim() || undefined))}
-                trackColor={{ true: colors.success, false: colors.danger }}
-              />
-            </Fila>
-            <Text style={styles.ayuda}>
-              {cerradoAMano
-                ? 'Activalo para volver a recibir pedidos ahora.'
-                : 'Si lo desactivás, el local queda cerrado hasta la próxima apertura del horario.'}
-            </Text>
-            {!cerradoAMano ? (
-              <TextInput
-                value={mensajePausa}
-                onChangeText={setMensajePausa}
-                placeholder="Mensaje opcional al cerrar (ej: Cocina saturada)"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-              />
-            ) : config.mensajePausa ? (
-              <Text style={styles.ayuda}>Mensaje a los clientes: “{config.mensajePausa}”</Text>
-            ) : null}
-          </>
-        ) : (
-          <Text style={styles.ayuda}>Cargando…</Text>
-        )}
-      </Seccion>
-
-      <Seccion titulo="Horario de atención">
-        {config ? (
-          <>
-            <Text style={styles.ayuda}>
-              Todos los días. El local abre y cierra solo en este horario (puede cruzar la medianoche, ej. 18:00 a 02:00).
-            </Text>
-            <View style={styles.horario}>
-              <View style={styles.hora}>
-                <Text style={styles.etiqueta}>Abre</Text>
-                <Selector titulo="Abre a las" valor={apertura} opciones={opcionesHora} onChange={(h) => setHorario({ apertura: h, cierre })} />
-              </View>
-              <View style={styles.hora}>
-                <Text style={styles.etiqueta}>Cierra</Text>
-                <Selector titulo="Cierra a las" valor={cierre} opciones={opcionesHora} onChange={(h) => setHorario({ apertura, cierre: h })} />
-              </View>
-            </View>
-            {apertura === cierre ? <Text style={styles.error}>La hora de apertura y la de cierre tienen que ser distintas.</Text> : null}
-            {horarioCambiado ? (
-              <View style={styles.acciones}>
-                <Button label="Descartar" variante="contorno" onPress={() => setHorario(null)} />
-                <Button
-                  label="Guardar horario"
-                  disabled={apertura === cierre}
-                  onPress={() =>
-                    void ejecutar(async () => {
-                      await guardarHorario(apertura, cierre);
-                      setHorario(null);
-                    })
-                  }
-                />
-              </View>
-            ) : null}
-          </>
-        ) : (
-          <Text style={styles.ayuda}>Cargando…</Text>
-        )}
-      </Seccion>
-
-      {esDuena && config ? (
-        <>
-          <Seccion titulo="Envíos">
-            <EnvioPanel config={config} onGuardado={cargar} />
-          </Seccion>
-          <Seccion titulo="Cobros">
-            <CobrosPanel config={config} onGuardado={cargar} />
-          </Seccion>
-        </>
-      ) : null}
-
-      <Seccion titulo="WhatsApp del repartidor">
-        <Text style={styles.ayuda}>
-          Con código de país (ej. 5491112345678). El botón "Avisar al delivery" de cada pedido abre ese chat; si queda
-          vacío, elegís el contacto cada vez. Se guarda en este dispositivo.
-        </Text>
-        <TextInput
-          value={whatsappRepartidor}
-          onChangeText={setWhatsappRepartidor}
-          keyboardType="phone-pad"
-          placeholder="5491112345678"
-          placeholderTextColor={colors.textMuted}
-          style={styles.inputRepartidor}
-        />
-      </Seccion>
-
-      {Platform.OS === 'web' ? (
-        <Seccion titulo="Avisos de escritorio">
-          <View style={[styles.estado, avisos.estado === 'activos' ? styles.estadoActivo : styles.estadoPausado]}>
-            <Text style={styles.estadoTexto}>
-              {avisos.estado === 'activos'
-                ? 'Activados: cada pedido nuevo avisa con sonido y notificación, aunque estés en otra ventana. Dejá esta pestaña abierta.'
-                : 'Los pedidos nuevos no avisan fuera de esta pestaña.'}
-            </Text>
-          </View>
-          {avisos.detalle ? <Text style={styles.ayuda}>{avisos.detalle}</Text> : null}
-          {avisos.estado === 'sin_permiso' ? (
-            <Button label="Activar notificaciones" variante="contorno" onPress={() => void pedirPermisoEscritorio()} />
-          ) : null}
-        </Seccion>
-      ) : (
-        <Seccion titulo="Avisos de pedidos">
-          <View style={[styles.estado, avisos.estado === 'activos' ? styles.estadoActivo : styles.estadoPausado]}>
-            <Text style={styles.estadoTexto}>
-              {avisos.estado === 'activos'
-                ? 'Activados: este celular avisa cada pedido nuevo, aunque la app esté cerrada.'
-                : avisos.estado === 'desconocido'
-                  ? 'Activando…'
-                  : 'Este celular no recibe avisos con la app cerrada.'}
-            </Text>
-          </View>
-          {avisos.detalle ? <Text style={styles.ayuda}>{avisos.detalle}</Text> : null}
-          {avisos.estado === 'sin_permiso' ? (
-            <Button label="Abrir ajustes del celular" variante="contorno" onPress={() => void Linking.openSettings()} />
-          ) : avisos.estado === 'error' ? (
-            <Button label="Reintentar" variante="contorno" onPress={() => void activarAvisos()} />
-          ) : null}
-        </Seccion>
-      )}
-
-      <Seccion titulo="Cuenta">
-        <Text style={styles.cuenta}>{perfil?.nombre ?? perfil?.email}</Text>
-        <Text style={styles.ayuda}>
-          {perfil?.email} · {perfil?.rol === 'dueña' ? 'Dueña' : 'Recepción'}
-        </Text>
-        <Text style={styles.ayuda}>
-          {esDuena
-            ? 'Ves todo el panel. Recepción no ve las ventas, las promociones, los envíos ni los datos bancarios.'
-            : 'Ves los pedidos, el menú y los rellenos. Las ventas las ve solo la dueña.'}
-        </Text>
-        <Button label="Cerrar sesión" variante="contorno" onPress={() => void salir()} />
-      </Seccion>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={contenido} keyboardShouldPersistTaps="handled">
+      {error || errorConfig ? <Text style={piezas.error}>{error ?? errorConfig}</Text> : null}
+      <View style={[{ gap: 16 }, dosColumnas && { flexDirection: 'row' }]}>
+        <View style={[styles.columna, dosColumnas && { flex: 1 }]}>
+          {recepcion}
+          {atencion}
+          {avisosPedidos}
+        </View>
+        <View style={[styles.columna, dosColumnas && { flex: 1 }]}>
+          {envios}
+          {cobros}
+          {cuenta}
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
-function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <View style={styles.seccion}>
-      <Text style={styles.seccionTitulo}>{titulo}</Text>
-      {children}
-    </View>
-  );
-}
-
-function Fila({ texto, children }: { texto: string; children: ReactNode }) {
-  return (
-    <View style={styles.fila}>
-      <Text style={styles.filaTexto}>{texto}</Text>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colors.background },
-  inputRepartidor: {
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radii.md,
-    color: colors.textPrimary,
-    padding: spacing.md,
-    fontSize: 15,
-  },
-  contenido: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  error: { color: colors.danger, textAlign: 'center' },
-  seccion: {
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  seccionTitulo: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
-  estado: { padding: spacing.sm, borderRadius: radii.sm, borderWidth: 1 },
-  estadoActivo: { borderColor: 'rgba(34,197,94,0.4)', backgroundColor: 'rgba(34,197,94,0.08)' },
-  estadoPausado: { borderColor: colors.danger, backgroundColor: 'rgba(231,76,60,0.12)' },
-  estadoTexto: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  fila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  filaTexto: { flex: 1, color: colors.textPrimary, fontSize: 15 },
-  input: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.background,
-    color: colors.textPrimary,
-    fontSize: 14,
-  },
-  ayuda: { color: colors.textMuted, fontSize: 12 },
-  horario: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  hora: { flexGrow: 1, flexBasis: 140, gap: 6 },
-  etiqueta: { color: colors.textSecondary, fontSize: 13, fontWeight: '500' },
-  acciones: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-  cuenta: { color: colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  columna: { gap: 16, minWidth: 0 },
+  hora: { flex: 1, minWidth: 0, gap: 6 },
+  boton: { minHeight: 48, paddingVertical: 8 },
 });

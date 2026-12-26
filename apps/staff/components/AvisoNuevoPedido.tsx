@@ -1,73 +1,78 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii, spacing, Text } from '@sabor/ui';
-import { numeroPedido } from '@sabor/utils';
+import { colors, Text } from '@sabor/ui';
+import { formatPrice } from '@sabor/utils';
 
 import { usePedidosEnVivoStore } from '../stores/usePedidosEnVivo';
 
-// RF-11: alerta visual ante cada pedido nuevo (acompaña al sonido).
+// RF-11: alerta de pedido nuevo, en cualquier pantalla. Queda hasta que lo abren.
 export function AvisoNuevoPedido() {
   const numero = usePedidosEnVivoStore((s) => s.ultimoNuevo);
+  const pedido = usePedidosEnVivoStore((s) => s.pedidos.find((p) => p.numero === s.ultimoNuevo));
   const descartar = usePedidosEnVivoStore((s) => s.descartarAviso);
   const insets = useSafeAreaInsets();
-  const pulso = useRef(new Animated.Value(1)).current;
+  const campana = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (numero == null) return;
-    const animacion = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulso, { toValue: 1.04, duration: 450, useNativeDriver: true }),
-        Animated.timing(pulso, { toValue: 1, duration: 450, useNativeDriver: true }),
-      ])
-    );
+    const ir = (toValue: number) => Animated.timing(campana, { toValue, duration: 110, useNativeDriver: true });
+    const animacion = Animated.loop(Animated.sequence([ir(1), ir(-1), ir(1), ir(-1), ir(0), Animated.delay(550)]));
     animacion.start();
-    const cierre = setTimeout(descartar, 15_000);
-    return () => {
-      animacion.stop();
-      clearTimeout(cierre);
-    };
-  }, [numero, pulso, descartar]);
+    return () => animacion.stop();
+  }, [numero, campana]);
 
   if (numero == null) return null;
 
   return (
-    <Animated.View style={[styles.contenedor, { top: insets.top + 70, transform: [{ scale: pulso }] }]}>
-      <Pressable
-        accessibilityRole="alert"
-        onPress={() => {
-          descartar();
-          router.navigate('/');
-        }}
-        style={styles.aviso}
-      >
-        <Ionicons name="notifications" size={24} color={colors.sobreAcento} />
-        <Text style={styles.texto}>¡Nuevo pedido {numeroPedido(numero)}!</Text>
-        <Text style={styles.ver}>Ver</Text>
-      </Pressable>
-    </Animated.View>
+    <View style={[styles.contenedor, { top: insets.top + 16 }]}>
+      <View accessibilityRole="alert" style={styles.aviso}>
+        <Animated.View style={{ transform: [{ rotate: campana.interpolate({ inputRange: [-1, 1], outputRange: ['-16deg', '16deg'] }) }] }}>
+          <Ionicons name="notifications-outline" size={26} color="#09090B" />
+        </Animated.View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.titulo}>¡Pedido nuevo #{numero}!</Text>
+          {pedido ? (
+            <Text style={styles.detalle} numberOfLines={1}>
+              {pedido.nombreCliente}, {pedido.metodoEntrega === 'delivery' ? 'delivery' : 'retiro'}, {formatPrice(pedido.total)}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Ver el pedido ${numero}`}
+          onPress={() => {
+            descartar();
+            router.navigate('/');
+          }}
+          style={styles.ver}
+        >
+          <Text style={styles.verTexto}>Ver</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  contenedor: { position: 'absolute', left: spacing.md, right: spacing.md, alignItems: 'center' },
+  contenedor: { position: 'absolute', left: 12, right: 12, alignItems: 'center', pointerEvents: 'box-none' },
   aviso: {
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 460,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 12,
+    paddingVertical: 12,
+    paddingRight: 12,
+    paddingLeft: 16,
+    borderRadius: 14,
     backgroundColor: colors.acento,
-    borderRadius: radii.md,
-    paddingVertical: 14,
-    paddingHorizontal: spacing.md,
-    shadowColor: '#000',
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 10,
+    boxShadow: '0px 18px 44px rgba(0,0,0,0.65)',
   },
-  texto: { flex: 1, color: colors.sobreAcento, fontSize: 17, fontWeight: '700' },
-  ver: { color: colors.sobreAcento, fontWeight: '700', textDecorationLine: 'underline' },
+  titulo: { color: '#09090B', fontSize: 17, lineHeight: 23, fontWeight: '700' },
+  detalle: { color: '#09090B', fontSize: 15, lineHeight: 20 },
+  ver: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 9, backgroundColor: '#09090B' },
+  verTexto: { color: colors.acento, fontSize: 15, fontWeight: '700' },
 });

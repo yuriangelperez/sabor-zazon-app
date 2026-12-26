@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { supabaseConfigurado } from '@sabor/api-client';
-import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, Text } from '@sabor/ui';
 
+import { Campo } from '../components/piezas';
 import { useSesionStore } from '../stores/useSesionStore';
 
 const logo = require('../assets/images/logo.png');
@@ -27,7 +28,7 @@ export default function Login() {
         <View style={styles.tarjeta}>
           <Image source={logo} style={styles.logo} />
           <Text style={styles.titulo}>Panel del local</Text>
-          <Text style={styles.subtitulo}>Ingresá con el usuario que te dio la dueña.</Text>
+          <Text style={styles.subtitulo}>Entrá con el usuario que te dio la dueña.</Text>
 
           {!supabaseConfigurado ? (
             <Text style={styles.error}>
@@ -36,31 +37,22 @@ export default function Login() {
             </Text>
           ) : null}
 
-          <View style={styles.campo}>
-            <Text style={styles.etiqueta}>Email</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              placeholder="recepcion@saborysazon.com"
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
-          </View>
-          <View style={styles.campo}>
-            <Text style={styles.etiqueta}>Contraseña</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
-              onSubmitEditing={onEntrar}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
-          </View>
+          <Campo
+            etiqueta="Correo"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+          />
+          <Campo
+            etiqueta="Contraseña"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+            onSubmitEditing={onEntrar}
+          />
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -78,34 +70,10 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colors.background },
-  centro: { flex: 1, justifyContent: 'center', padding: spacing.md },
-  tarjeta: {
-    width: '100%',
-    maxWidth: 420,
-    alignSelf: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderTopWidth: 3,
-    borderTopColor: colors.acento,
-    padding: spacing.lg,
-  },
-  logo: { width: 72, height: 72, borderRadius: 36, alignSelf: 'center' },
-  titulo: { color: colors.textPrimary, fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  subtitulo: { color: colors.textSecondary, fontSize: 14, textAlign: 'center' },
-  campo: { gap: 6 },
-  etiqueta: { color: colors.textSecondary, fontSize: 13, fontWeight: '500' },
-  input: {
-    minHeight: 46,
-    paddingHorizontal: 12,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.background,
-    color: colors.textPrimary,
-    fontSize: 15,
-  },
-  error: { color: colors.danger, fontSize: 13, textAlign: 'center' },
+  centro: { flex: 1, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 24 },
+  tarjeta: { width: '100%', maxWidth: 380, alignSelf: 'center', gap: 16 },
+  logo: { width: 92, height: 92, borderRadius: 46, alignSelf: 'center' },
+  titulo: { color: colors.textPrimary, fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  subtitulo: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', marginTop: -10 },
+  error: { color: '#F2A29A', fontSize: 14 },
 });

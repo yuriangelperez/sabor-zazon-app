@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Producto } from '@sabor/types';
 import { guardarOpcionesProducto, mensajeError } from '@sabor/api-client';
-import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, Text, TextInput } from '@sabor/ui';
 import {
   aplicarPreciosRelleno,
-  formatPrice,
   preciosDeRellenos,
   RELLENOS_COMBO,
   type PiezaCombo,
   type PreciosRelleno,
 } from '@sabor/utils';
+
+import { piezas } from './piezas';
 
 type Formulario = Record<PiezaCombo, Record<string, string>>;
 
@@ -81,85 +82,52 @@ export function PreciosRellenosPanel({ productos, onCambio }: { productos: Produ
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-      <Text style={styles.ayuda}>
-        Lo que se suma al precio del combo cuando el cliente elige ese relleno. Dejá 0 para que no tenga costo extra. El
-        precio de los productos sueltos (ej. Arepa Pelúa) se cambia desde Productos.
+    <>
+      <Text style={piezas.intro}>
+        Lo que se suma al precio del combo cuando eligen ese relleno. Dejá 0 para que no tenga costo extra.
       </Text>
 
       <View style={styles.columnas}>
         {PIEZAS.map((pieza) => (
-          <View key={pieza.id} style={styles.tarjeta}>
-            <Text style={styles.titulo}>{pieza.titulo}</Text>
-            {RELLENOS_COMBO.map((r) => {
-              const valor = form[pieza.id][r.clave] ?? '0';
-              const cambiado = Number(valor || 0) !== actuales[pieza.id][r.clave];
-              return (
-                <View key={r.clave} style={styles.fila}>
-                  <Text style={styles.nombre}>{r.nombre}</Text>
-                  <View style={[styles.campo, cambiado && styles.campoCambiado]}>
-                    <Text style={styles.prefijo}>+ $</Text>
-                    <TextInput
-                      value={valor}
-                      onChangeText={(v) => cambiar(pieza.id, r.clave, v)}
-                      keyboardType="number-pad"
-                      selectTextOnFocus
-                      style={styles.input}
-                      accessibilityLabel={`Precio adicional ${r.nombre} ${pieza.titulo.toLowerCase()}`}
-                    />
-                  </View>
-                </View>
-              );
-            })}
+          <View key={pieza.id} style={[piezas.tarjeta, styles.tarjeta]}>
+            <Text accessibilityRole="header" style={styles.titulo}>
+              {pieza.titulo}
+            </Text>
+            {RELLENOS_COMBO.map((r) => (
+              <View key={r.clave} style={piezas.linea}>
+                <Text style={[piezas.texto, { flex: 1 }]}>{r.nombre}</Text>
+                <Text style={piezas.ayuda}>+ $</Text>
+                <TextInput
+                  value={form[pieza.id][r.clave] ?? '0'}
+                  onChangeText={(v) => cambiar(pieza.id, r.clave, v)}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  selectTextOnFocus
+                  style={[piezas.campo, { width: 104, textAlign: 'right' }]}
+                  accessibilityLabel={`Precio adicional ${r.nombre} ${pieza.titulo.toLowerCase()}`}
+                />
+              </View>
+            ))}
           </View>
         ))}
       </View>
 
-      {aviso ? <Text style={[styles.aviso, aviso.error && { color: colors.danger }]}>{aviso.texto}</Text> : null}
-
-      <View style={styles.acciones}>
-        {tocado ? <Button label="Descartar" variante="contorno" onPress={descartar} disabled={guardando} /> : null}
-        <Button label={guardando ? 'Guardando…' : 'Guardar precios'} onPress={() => void guardar()} disabled={!tocado || guardando} />
+      {aviso ? <Text style={aviso.error ? piezas.error : piezas.exito}>{aviso.texto}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button
+          label={guardando ? 'Guardando…' : 'Guardar precios'}
+          onPress={() => void guardar()}
+          disabled={guardando}
+          style={{ paddingHorizontal: 28, minHeight: 48, paddingVertical: 8 }}
+        />
+        {tocado ? <Button label="Descartar" variante="contorno" onPress={descartar} disabled={guardando} style={{ paddingVertical: 8 }} /> : null}
       </View>
-
-      <Text style={styles.ayuda}>
-        Ejemplo: con Pelúa en {formatPrice(actuales.arepa.pelua ?? 0)} extra, un combo de 2 arepas Pelúa suma{' '}
-        {formatPrice((actuales.arepa.pelua ?? 0) * 2)}.
-      </Text>
-    </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  contenido: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  ayuda: { color: colors.textMuted, fontSize: 13 },
-  columnas: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  tarjeta: {
-    flexGrow: 1,
-    flexBasis: 280,
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  titulo: { color: colors.acento, fontSize: 17, fontWeight: '700', marginBottom: spacing.xs },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 4 },
-  nombre: { flex: 1, color: colors.textPrimary, fontSize: 15 },
-  campo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: 120,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.background,
-    paddingHorizontal: 10,
-  },
-  campoCambiado: { borderColor: colors.acento },
-  prefijo: { color: colors.textMuted, fontSize: 14, flexShrink: 0 },
-  input: { flex: 1, minHeight: 40, color: colors.textPrimary, fontSize: 15, textAlign: 'right' },
-  aviso: { color: colors.success, textAlign: 'center', fontWeight: '600' },
-  acciones: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
+  columnas: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  tarjeta: { flexGrow: 1, flexBasis: 300, minWidth: 0, padding: 18, gap: 14 },
+  titulo: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
 });

@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { ConfiguracionLocal, TarifaEnvio } from '@sabor/types';
 import { guardarTarifaEnvio, mensajeError } from '@sabor/api-client';
-import { Button, colors, radii, spacing, Switch, Text, TextInput } from '@sabor/ui';
+import { Button, Text } from '@sabor/ui';
 import { formatPrice } from '@sabor/utils';
+
+import { useRepartidorStore } from '../stores/useRepartidorStore';
+import { Caja } from './Caja';
+import { Campo, Interruptor, piezas } from './piezas';
 
 const soloNumeros = (v: string) => v.replace(/\D/g, '');
 // "6,5" → "6.5", con un decimal como mucho.
@@ -56,21 +60,22 @@ export function EnvioPanel({ config, onGuardado }: { config: ConfiguracionLocal;
     }
   };
 
-  const ejemplos = valida
-    ? [1, 3, tarifa.envioKmMaximo]
+  const ejemplo = valida
+    ? `Así queda: ${[1, 3, tarifa.envioKmMaximo]
         .filter((km, i, todos) => km <= tarifa.envioKmMaximo && todos.indexOf(km) === i)
-        .map((km) => `${String(km).replace('.', ',')} km: ${formatPrice(costoEnvio(tarifa.envioBase, tarifa.envioPorKm, km))}`)
-        .join(' · ')
-    : null;
+        .map((km) => `${String(km).replace('.', ',')} km, ${formatPrice(costoEnvio(tarifa.envioBase, tarifa.envioPorKm, km))}`)
+        .join('; ')}. Más lejos no hay envío.`
+    : 'Completá los tres valores.';
 
   return (
-    <View style={styles.contenedor}>
-      <View style={styles.fila}>
-        <Text style={styles.filaTexto}>Hacer delivery</Text>
-        <Switch
-          value={config.deliveryActivo}
+    <Caja titulo="Envíos" icono="bicycle-outline">
+      <View style={piezas.linea}>
+        <Text style={piezas.texto}>Hacer delivery</Text>
+        <Interruptor
+          etiqueta="Hacer delivery"
+          valor={config.deliveryActivo}
           disabled={guardando}
-          onValueChange={(deliveryActivo) =>
+          onCambio={(deliveryActivo) =>
             void guardar(
               {
                 deliveryActivo,
@@ -78,111 +83,53 @@ export function EnvioPanel({ config, onGuardado }: { config: ConfiguracionLocal;
                 envioPorKm: config.envioPorKm,
                 envioKmMaximo: config.envioKmMaximo,
               },
-              deliveryActivo ? 'El delivery vuelve a aparecer en el checkout.' : 'Sin delivery: los clientes solo pueden retirar.',
+              deliveryActivo ? 'El delivery vuelve a aparecer al pedir.' : 'Sin delivery: los clientes solo pueden retirar.',
               true
             )
           }
-          trackColor={{ true: colors.success, false: colors.surfaceAlt }}
-          accessibilityLabel="Hacer delivery"
         />
       </View>
-
-      <Text style={styles.ayuda}>
-        El cliente escribe su dirección y se calcula la distancia por calle desde el local. Costo = base + precio por km
-        (redondeado a $100). Más lejos que el máximo no se hace delivery.
-      </Text>
-
-      <View style={styles.campos}>
-        <Campo etiqueta="Base" prefijo="$" valor={base} onChange={(v) => cambiar({ base: soloNumeros(v) })} />
-        <Campo etiqueta="Por km" prefijo="$" valor={porKm} onChange={(v) => cambiar({ porKm: soloNumeros(v) })} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Campo etiqueta="Base, $" estilo={{ flex: 1 }} value={base} onChangeText={(v) => cambiar({ base: soloNumeros(v) })} keyboardType="number-pad" maxLength={6} />
+        <Campo etiqueta="Por km, $" estilo={{ flex: 1 }} value={porKm} onChangeText={(v) => cambiar({ porKm: soloNumeros(v) })} keyboardType="number-pad" maxLength={6} />
         <Campo
-          etiqueta="Hasta"
-          sufijo="km"
-          valor={kmMaximo}
-          onChange={(v) => cambiar({ kmMaximo: soloDecimal(v) })}
-          teclado="decimal-pad"
+          etiqueta="Hasta, km"
+          estilo={{ flex: 1 }}
+          value={kmMaximo.replace('.', ',')}
+          onChangeText={(v) => cambiar({ kmMaximo: soloDecimal(v) })}
+          keyboardType="decimal-pad"
+          maxLength={5}
         />
       </View>
-
-      {ejemplos ? <Text style={styles.ayuda}>{ejemplos}</Text> : <Text style={[styles.ayuda, { color: colors.danger }]}>Completá los tres valores.</Text>}
-
+      <Text style={valida ? piezas.ayuda : piezas.error}>{ejemplo}</Text>
       {cambiada ? (
-        <View style={styles.acciones}>
-          <Button label="Descartar" variante="contorno" disabled={guardando} onPress={() => setCampos(null)} />
+        <View style={piezas.dosBotones}>
+          <Button label="Descartar" variante="contorno" disabled={guardando} onPress={() => setCampos(null)} style={piezas.medio} />
           <Button
-            label={guardando ? '…' : 'Guardar tarifa'}
+            label={guardando ? '…' : 'Guardar'}
             disabled={!valida || guardando}
             onPress={() => void guardar(tarifa, 'Tarifa de envío actualizada.')}
+            style={piezas.medio}
           />
         </View>
       ) : null}
-
-      {aviso ? <Text style={[styles.aviso, aviso.error && { color: colors.danger }]}>{aviso.texto}</Text> : null}
-    </View>
+      {aviso ? <Text style={aviso.error ? piezas.error : piezas.exito}>{aviso.texto}</Text> : null}
+      <WhatsAppDelivery />
+    </Caja>
   );
 }
 
-function Campo({
-  etiqueta,
-  prefijo,
-  sufijo,
-  valor,
-  onChange,
-  teclado = 'number-pad',
-}: {
-  etiqueta: string;
-  prefijo?: string;
-  sufijo?: string;
-  valor: string;
-  onChange: (v: string) => void;
-  teclado?: 'number-pad' | 'decimal-pad';
-}) {
+// Se guarda en este dispositivo: es el chat que abre "Avisar al delivery".
+export function WhatsAppDelivery() {
+  const { whatsapp, setWhatsapp } = useRepartidorStore();
   return (
-    <View style={styles.campoBloque}>
-      <Text style={styles.etiqueta}>{etiqueta}</Text>
-      <View style={styles.campo}>
-        {prefijo ? <Text style={styles.prefijo}>{prefijo}</Text> : null}
-        <TextInput
-          value={valor}
-          onChangeText={onChange}
-          keyboardType={teclado}
-          selectTextOnFocus
-          style={styles.input}
-          accessibilityLabel={`Envío: ${etiqueta}`}
-        />
-        {sufijo ? <Text style={styles.prefijo}>{sufijo}</Text> : null}
-      </View>
-    </View>
+    <Campo
+      etiqueta="WhatsApp del delivery"
+      value={whatsapp}
+      onChangeText={setWhatsapp}
+      keyboardType="phone-pad"
+      maxLength={16}
+      placeholder="Con código de país: 5491112345678"
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  contenedor: { gap: spacing.sm },
-  ayuda: { color: colors.textMuted, fontSize: 12 },
-  fila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  filaTexto: { flex: 1, color: colors.textPrimary, fontSize: 15 },
-  campos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  campoBloque: { flexGrow: 1, flexBasis: 100, gap: 6 },
-  etiqueta: { color: colors.textSecondary, fontSize: 13, fontWeight: '500' },
-  campo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.background,
-    paddingHorizontal: 10,
-  },
-  prefijo: { color: colors.textMuted, fontSize: 14, flexShrink: 0 },
-  input: { flex: 1, minHeight: 40, color: colors.textPrimary, fontSize: 15, textAlign: 'right' },
-  acciones: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-  aviso: { color: colors.success, fontWeight: '600', textAlign: 'center' },
-});

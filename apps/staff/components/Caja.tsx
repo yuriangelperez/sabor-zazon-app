@@ -3,6 +3,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, spacing, Text } from '@sabor/ui';
 
+import { LINEA } from '../constants/panel';
+
 // Tarjeta con título de las pantallas del panel.
 export function Caja({
   titulo,
@@ -34,10 +36,11 @@ export function Caja({
 const styles = StyleSheet.create({
   caja: {
     gap: 14,
-    padding: spacing.md,
+    padding: 18,
+    minWidth: 0,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: LINEA,
     backgroundColor: colors.surface,
   },
   cabeza: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 28 },

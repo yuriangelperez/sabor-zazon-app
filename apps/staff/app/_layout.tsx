@@ -35,7 +35,6 @@ export default function RootLayout() {
         {/* RF-14: sin sesión de staff solo se puede ver el login */}
         <Stack.Protected guard={perfil != null}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="producto/[id]" options={{ title: 'Producto' }} />
         </Stack.Protected>
         <Stack.Protected guard={perfil == null}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

@@ -48,7 +48,7 @@ export function BarraPanel({ state, navigation, lateral }: BarraProps & { latera
           onPress={() => navigation.navigate(n)}
           style={lateral ? [styles.fila, activa && { backgroundColor: acentoAlpha(0.1) }] : styles.boton}
         >
-          <Ionicons name={icono} size={lateral ? 20 : 22} color={color} />
+          <Ionicons name={icono} size={lateral ? 21 : 23} color={color} />
           <Text style={[lateral ? styles.filaTexto : styles.botonTexto, { color }]} numberOfLines={1}>
             {nombre}
           </Text>
@@ -93,10 +93,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   marca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: { width: 40, height: 40, borderRadius: 20 },
-  marcaNombre: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  marcaDetalle: { color: colors.textSecondary, fontSize: 12 },
-  fila: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: radii.sm },
+  logo: { width: 46, height: 46, borderRadius: 23 },
+  marcaNombre: { color: colors.textPrimary, fontSize: 15, fontWeight: '600' },
+  marcaDetalle: { color: colors.textSecondary, fontSize: 13 },
+  fila: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 10 },
   filaTexto: { flex: 1, fontSize: 15, fontWeight: '600' },
   abajo: {
     flexDirection: 'row',

@@ -3,9 +3,11 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, Pedido } from '@sabor/types';
 import { getPedidosEntre, LIMITE_PEDIDOS_RANGO, mensajeError, suscribirPedidos } from '@sabor/api-client';
-import { acentoAlpha, Chip, colors, radii, spacing, Text } from '@sabor/ui';
+import { acentoAlpha, colors, radii, spacing, Text } from '@sabor/ui';
 import { ETIQUETA_ESTADO, formatPrice } from '@sabor/utils';
 
+import { Opcion } from '../../components/piezas';
+import { LINEA, usePagina } from '../../constants/panel';
 import { TarjetaPedido } from '../../components/TarjetaPedido';
 import { SelectorFecha, type ModoSelectorFecha, type RangoFechas } from '../../components/SelectorFecha';
 
@@ -66,6 +68,7 @@ const MODOS: { id: FiltroModo; label: string }[] = [
 // Resumen de pedidos con filtros (día/semana/mes/rango) y métricas dinámicas.
 // Muestra TODOS los pedidos del período elegido (no solo los de hoy).
 export default function Resumen() {
+  const { contenido } = usePagina();
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
@@ -229,7 +232,7 @@ export default function Resumen() {
     <>
       <FlatList
         style={styles.pantalla}
-        contentContainerStyle={styles.contenido}
+        contentContainerStyle={[contenido, { gap: 0 }]}
         data={visibles}
         keyExtractor={(p) => p.id}
         renderItem={({ item: p }) => (
@@ -253,7 +256,7 @@ export default function Resumen() {
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modos}>
               {MODOS.map((m) => (
-                <Chip key={m.id} label={m.label} selected={filtroModo === m.id} onPress={() => setFiltroModo(m.id)} />
+                <Opcion key={m.id} texto={m.label} elegida={filtroModo === m.id} onPress={() => setFiltroModo(m.id)} />
               ))}
             </ScrollView>
 
@@ -280,14 +283,14 @@ export default function Resumen() {
             </View>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              <Chip label={`Todos (${pedidos.length})`} selected={filtro === null} onPress={() => setFiltro(null)} />
+              <Opcion texto={`Todos (${pedidos.length})`} elegida={filtro === null} onPress={() => setFiltro(null)} />
               {(Object.keys(ETIQUETA_ESTADO) as EstadoPedido[]).map((e) => {
                 const n = pedidos.filter((p) => p.estado === e).length;
                 return n > 0 ? (
-                  <Chip
+                  <Opcion
                     key={e}
-                    label={`${ETIQUETA_ESTADO[e]} (${n})`}
-                    selected={filtro === e}
+                    texto={`${ETIQUETA_ESTADO[e]} (${n})`}
+                    elegida={filtro === e}
                     onPress={() => setFiltro(filtro === e ? null : e)}
                   />
                 ) : null;
@@ -324,7 +327,7 @@ export default function Resumen() {
 
 function Metrica({ titulo, valor, destacada }: { titulo: string; valor: string; destacada?: boolean }) {
   return (
-    <View style={[styles.metrica, destacada && styles.metricaDestacada]}>
+    <View style={styles.metrica}>
       <Text style={styles.metricaTitulo}>{titulo}</Text>
       <Text style={[styles.metricaValor, destacada && { color: colors.acento }]}>{valor}</Text>
     </View>
@@ -333,9 +336,8 @@ function Metrica({ titulo, valor, destacada }: { titulo: string; valor: string; 
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colors.background },
-  contenido: { padding: spacing.md, paddingBottom: spacing.xl, width: '100%', maxWidth: 900, alignSelf: 'center' },
   cabezal: { gap: spacing.md, marginBottom: spacing.md },
-  item: { gap: 4, marginBottom: spacing.md },
+  item: { gap: 4, marginBottom: spacing.md, maxWidth: 560 },
   error: { color: colors.danger, textAlign: 'center' },
   aviso: {
     flexDirection: 'row',
@@ -357,7 +359,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: LINEA,
     backgroundColor: colors.surface,
   },
   periodoTexto: { flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: '600' },
@@ -369,14 +371,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: LINEA,
     padding: spacing.md,
     gap: 4,
   },
-  metricaDestacada: { borderColor: colors.acento },
   metricaTitulo: { color: colors.textSecondary, fontSize: 12 },
   metricaValor: { color: colors.textPrimary, fontSize: 20, fontWeight: '700' },
   chips: { gap: spacing.sm },
   vacio: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
-  estado: { color: colors.textMuted, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  estado: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
 });

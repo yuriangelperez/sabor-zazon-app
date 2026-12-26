@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, Pedido } from '@sabor/types';
-import { colors, radii, spacing, Text } from '@sabor/ui';
+import { colors, spacing, Text } from '@sabor/ui';
 
 import { TarjetaPedido } from '../../components/TarjetaPedido';
+import { LINEA, usePagina } from '../../constants/panel';
 import { usePedidosEnVivoStore } from '../../stores/usePedidosEnVivo';
 
 const COLUMNAS: { estado: EstadoPedido; titulo: string; corto: string; color: string; vacio: string }[] = [
   { estado: 'por_aceptar', titulo: 'Por aceptar', corto: 'Por aceptar', color: colors.acento, vacio: 'Sin pedidos nuevos' },
-  { estado: 'en_preparacion', titulo: 'En preparación', corto: 'Preparando', color: colors.azul, vacio: 'Nada en la cocina' },
+  { estado: 'en_preparacion', titulo: 'En preparación', corto: 'En cocina', color: '#3987e5', vacio: 'Nada en la cocina' },
   { estado: 'listo', titulo: 'Listos para entregar', corto: 'Listos', color: colors.success, vacio: 'Nada esperando' },
 ];
 
@@ -20,6 +21,7 @@ const ANCHO_TRES_COLUMNAS = 760;
 // el celular, una por pantalla y se pasa deslizando o tocando su nombre.
 export default function Pedidos() {
   const { pedidos, cargando, error, cargar } = usePedidosEnVivoStore();
+  const { borde } = usePagina();
   const [ancho, setAncho] = useState(0);
   const deslizable = useRef<ScrollView>(null);
   const [pestana, setPestana] = useState<EstadoPedido>('por_aceptar');
@@ -57,17 +59,16 @@ export default function Pedidos() {
       ) : null}
 
       {ancho >= ANCHO_TRES_COLUMNAS ? (
-        <View style={styles.columnas}>
+        <View style={[styles.columnas, { paddingHorizontal: borde }]}>
           {COLUMNAS.map((c) => (
             <View key={c.estado} style={styles.columna}>
-              <EncabezadoColumna titulo={c.titulo} color={c.color} cantidad={porEstado(c.estado).length} />
-              <ListaPedidos pedidos={porEstado(c.estado)} vacio={c.vacio} refrescando={refrescando} onRefrescar={refrescar} />
+              <Columna {...c} pedidos={porEstado(c.estado)} refrescando={refrescando} onRefrescar={refrescar} />
             </View>
           ))}
         </View>
       ) : (
         <>
-          <View style={styles.pestanas}>
+          <View style={[styles.pestanas, { paddingHorizontal: borde }]}>
             {COLUMNAS.map((c) => {
               const activa = pestana === c.estado;
               const cantidad = porEstado(c.estado).length;
@@ -82,8 +83,8 @@ export default function Pedidos() {
                   <Text style={[styles.pestanaTexto, activa && styles.pestanaTextoActiva]} numberOfLines={1}>
                     {c.corto}
                   </Text>
-                  <View style={[styles.contador, { backgroundColor: cantidad > 0 ? c.color : colors.surfaceAlt }]}>
-                    <Text style={[styles.contadorTexto, cantidad > 0 && { color: colors.sobreAcento }]}>{cantidad}</Text>
+                  <View style={[styles.contador, { backgroundColor: c.color }]}>
+                    <Text style={[styles.contadorTexto, { color: '#09090B' }]}>{cantidad}</Text>
                   </View>
                 </Pressable>
               );
@@ -101,8 +102,8 @@ export default function Pedidos() {
             }}
           >
             {COLUMNAS.map((c) => (
-              <View key={c.estado} style={{ width: ancho }}>
-                <ListaPedidos pedidos={porEstado(c.estado)} vacio={c.vacio} refrescando={refrescando} onRefrescar={refrescar} />
+              <View key={c.estado} style={{ width: ancho, paddingHorizontal: borde }}>
+                <Columna {...c} pedidos={porEstado(c.estado)} refrescando={refrescando} onRefrescar={refrescar} />
               </View>
             ))}
           </ScrollView>
@@ -112,42 +113,40 @@ export default function Pedidos() {
   );
 }
 
-function EncabezadoColumna({ titulo, color, cantidad }: { titulo: string; color: string; cantidad: number }) {
-  return (
-    <View style={[styles.encabezadoColumna, { borderTopColor: color }]}>
-      <Text style={styles.columnaTitulo}>{titulo}</Text>
-      <View style={[styles.contador, { backgroundColor: cantidad > 0 ? color : colors.surfaceAlt }]}>
-        <Text style={[styles.contadorTexto, cantidad > 0 && { color: colors.sobreAcento }]}>{cantidad}</Text>
-      </View>
-    </View>
-  );
-}
-
-function ListaPedidos({
-  pedidos,
+function Columna({
+  titulo,
+  color,
   vacio,
+  pedidos,
   refrescando,
   onRefrescar,
 }: {
-  pedidos: Pedido[];
+  titulo: string;
+  color: string;
   vacio: string;
+  pedidos: Pedido[];
   refrescando: boolean;
   onRefrescar: () => void;
 }) {
   return (
-    <ScrollView
-      contentContainerStyle={styles.lista}
-      refreshControl={<RefreshControl refreshing={refrescando} onRefresh={onRefrescar} tintColor={colors.acento} />}
-    >
-      {pedidos.length === 0 ? (
-        <View style={styles.vacio}>
-          <Ionicons name="checkmark-done-outline" size={32} color={colors.textMuted} />
-          <Text style={styles.vacioTexto}>{vacio}</Text>
+    <View style={[styles.lista, { borderTopColor: color }]}>
+      <View style={styles.encabezado}>
+        <Text accessibilityRole="header" style={styles.columnaTitulo}>
+          {titulo}
+        </Text>
+        <View style={styles.contador}>
+          <Text style={styles.contadorTexto}>{pedidos.length}</Text>
         </View>
-      ) : (
-        pedidos.map((p) => <TarjetaPedido key={p.id} pedido={p} />)
-      )}
-    </ScrollView>
+      </View>
+      <ScrollView
+        style={{ flexGrow: 0 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
+        refreshControl={<RefreshControl refreshing={refrescando} onRefresh={onRefrescar} tintColor={colors.acento} />}
+      >
+        {pedidos.length === 0 ? <Text style={styles.vacio}>{vacio}</Text> : pedidos.map((p) => <TarjetaPedido key={p.id} pedido={p} />)}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -156,36 +155,44 @@ const styles = StyleSheet.create({
   error: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.cerrado, padding: spacing.sm },
   errorTexto: { color: colors.textPrimary, flex: 1, fontSize: 13 },
 
-  columnas: { flex: 1, flexDirection: 'row', gap: spacing.md, padding: spacing.md },
-  columna: { flex: 1, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: radii.md, overflow: 'hidden' },
-  encabezadoColumna: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.md,
+  columnas: { flex: 1, flexDirection: 'row', gap: 16, paddingTop: 4, paddingBottom: 16, width: '100%', maxWidth: 1240 },
+  columna: { flex: 1, minWidth: 0 },
+  lista: {
+    flexShrink: 1,
+    gap: 14,
+    paddingTop: 14,
+    paddingHorizontal: 14,
     borderTopWidth: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderRadius: 10,
+    backgroundColor: '#0F0F11',
+    overflow: 'hidden',
   },
-  columnaTitulo: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  encabezado: { minHeight: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  columnaTitulo: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
 
-  pestanas: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
+  pestanas: { flexDirection: 'row', gap: 6, paddingBottom: 12 },
   pestana: {
-    flex: 1,
+    flexGrow: 1,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
+    paddingHorizontal: 6,
+    borderBottomWidth: 2,
+    borderBottomColor: LINEA,
   },
-  pestanaTexto: { color: colors.textMuted, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  pestanaTexto: { color: colors.textSecondary, fontSize: 13, fontWeight: '600', flexShrink: 1 },
   pestanaTextoActiva: { color: colors.textPrimary },
-  contador: { minWidth: 24, height: 22, borderRadius: radii.pill, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  contadorTexto: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
-
-  lista: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  vacio: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
-  vacioTexto: { color: colors.textMuted, fontSize: 14 },
+  contador: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: LINEA,
+  },
+  contadorTexto: { color: colors.textPrimary, fontSize: 12, fontWeight: '700' },
+  vacio: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', paddingVertical: 26 },
 });

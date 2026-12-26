@@ -4,12 +4,13 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { NumerosTablero } from '@sabor/types';
 import { getTablero, mensajeError, suscribirPedidos } from '@sabor/api-client';
-import { Chip, colors, radii, spacing, Text } from '@sabor/ui';
+import { colors, spacing, Text } from '@sabor/ui';
 import { cantidadConUnidad, formatPrice, quedaPoco } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
 import { GraficoVentas } from '../../components/GraficoVentas';
-import { COLOR_POCO, COLORES_GRAFICO } from '../../constants/panel';
+import { Enlace, Nivel, Opcion, piezas } from '../../components/piezas';
+import { BIEN, COLORES_GRAFICO, MAL, usePagina } from '../../constants/panel';
 import { useRellenosStore } from '../../stores/useRellenosStore';
 import { armarSerie, calcularPeriodo, compararCon, type Periodo } from '../../services/periodos';
 
@@ -18,11 +19,11 @@ const PERIODOS: { id: Periodo; label: string }[] = [
   { id: 'semana', label: 'Semana' },
   { id: 'mes', label: 'Mes' },
 ];
-const SUBE = '#5CC98A';
-const BAJA = '#F2A29A';
+const diferencia = (n: number) => (n === 0 ? 'Igual' : n > 0 ? `+${n}` : `−${-n}`);
 
 // Solo la dueña: ventas del período contra el anterior a esta misma altura.
 export default function Tablero() {
+  const { contenido, angosta, dosColumnas } = usePagina();
   const [periodo, setPeriodo] = useState<Periodo>('hoy');
   const [datos, setDatos] = useState<{ periodo: Periodo; ahora: NumerosTablero; antes: NumerosTablero } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export default function Tablero() {
   const p = useMemo(() => calcularPeriodo(datos?.periodo ?? 'hoy', new Date()), [datos]);
   if (!datos) {
     return error ? (
-      <Text style={[styles.error, { padding: spacing.md }]}>{error}</Text>
+      <Text style={[piezas.error, { padding: spacing.md }]}>{error}</Text>
     ) : (
       <ActivityIndicator color={colors.acento} style={{ marginTop: spacing.xl }} />
     );
@@ -67,36 +68,36 @@ export default function Tablero() {
   const { ahora, antes } = datos;
   const ticket = (n: NumerosTablero) => (n.pedidos ? Math.round(n.ventas / n.pedidos) : 0);
   const topeVendidos = Math.max(1, ...ahora.masVendidos.map((x) => x.cantidad));
-  const indicadores = [
+  const indicadores: { nombre: string; valor: string; delta: string | null; destacado?: boolean; menosEsMejor?: boolean }[] = [
     { nombre: 'Ventas', valor: formatPrice(ahora.ventas), delta: compararCon(ahora.ventas, antes.ventas), destacado: true },
     { nombre: 'Pedidos', valor: String(ahora.pedidos), delta: compararCon(ahora.pedidos, antes.pedidos) },
     { nombre: 'Promedio por pedido', valor: formatPrice(ticket(ahora)), delta: compararCon(ticket(ahora), ticket(antes)) },
-    { nombre: 'Cancelados', valor: String(ahora.cancelados), delta: null },
+    { nombre: 'Cancelados', valor: String(ahora.cancelados), delta: diferencia(ahora.cancelados - antes.cancelados), menosEsMejor: true },
   ];
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+    <ScrollView style={styles.pantalla} contentContainerStyle={contenido}>
+      {error ? <Text style={piezas.error}>{error}</Text> : null}
       <View style={styles.periodos}>
         {PERIODOS.map((x) => (
-          <Chip key={x.id} label={x.label} selected={periodo === x.id} onPress={() => setPeriodo(x.id)} />
+          <Opcion key={x.id} texto={x.label} elegida={periodo === x.id} onPress={() => setPeriodo(x.id)} />
         ))}
         <Text style={styles.detalle}>{p.fecha}</Text>
       </View>
 
-      <View style={styles.grilla}>
+      <View style={[styles.grilla, angosta && { gap: 10 }]}>
         {indicadores.map((k) => (
-          <View key={k.nombre} style={styles.indicador}>
-            <Text style={styles.detalle}>{k.nombre}</Text>
-            <Text style={[styles.valor, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
+          <View key={k.nombre} style={[piezas.tarjeta, styles.indicador, angosta && styles.indicadorAngosto, { flexBasis: dosColumnas ? '20%' : '40%' }]}>
+            <Text style={piezas.ayuda}>{k.nombre}</Text>
+            <Text style={[styles.valor, angosta && { fontSize: 21 }, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
               {k.valor}
             </Text>
             {k.delta ? (
               <Text style={styles.delta}>
-                <Text style={{ color: k.delta.startsWith('−') ? BAJA : SUBE, fontWeight: '700' }}>{k.delta}</Text> {p.contra}
+                <Text style={{ color: k.delta === 'Igual' || k.delta.startsWith('−') === !!k.menosEsMejor ? BIEN : MAL, fontWeight: '700' }}>{k.delta}</Text> {p.contra}
               </Text>
             ) : (
-              <Text style={styles.delta}>{k.nombre === 'Cancelados' ? `Antes: ${antes.cancelados}` : 'Sin ventas para comparar'}</Text>
+              <Text style={styles.delta}>Sin ventas para comparar</Text>
             )}
           </View>
         ))}
@@ -113,18 +114,21 @@ export default function Tablero() {
           titulo="Rellenos disponibles"
           icono="layers-outline"
           style={styles.angosta}
-          derecha={<Enlace texto="Ver todo" onPress={() => router.navigate('/rellenos')} />}
+          derecha={<Enlace rol="link" texto="Ver todo" despues="chevron-forward" onPress={() => router.navigate('/rellenos')} />}
         >
           {rellenos.map((r) => (
-            <View key={r.id} style={styles.renglon}>
-              <Text style={[styles.fuerte, { flex: 1 }]}>{r.nombre}</Text>
+            <View key={r.id} style={{ gap: 6 }}>
+              <View style={styles.renglon}>
+                <Text style={[piezas.fuerte, { flex: 1 }]}>{r.nombre}</Text>
+                <Text style={piezas.texto}>{r.cantidad == null ? 'Sin contar' : cantidadConUnidad(r.unidad, r.cantidad)}</Text>
+              </View>
+              <Nivel parte={(r.cantidad ?? 0) / Math.max(0.001, r.avisarCon * 5)} poco={quedaPoco(r)} agotado={r.agotadoSolo} />
               {quedaPoco(r) ? (
-                <>
-                  <Ionicons name="warning-outline" size={15} color={COLOR_POCO} />
-                  <Text style={[styles.detalle, { color: COLOR_POCO }]}>{r.agotadoSolo ? 'Agotado' : 'Queda poco'}</Text>
-                </>
+                <View style={[styles.renglon, { gap: 5 }]}>
+                  <Ionicons name="warning-outline" size={16} color="#F3A483" />
+                  <Text style={{ color: '#F3A483', fontSize: 13, fontWeight: '600' }}>{r.agotadoSolo ? 'Agotado' : 'Queda poco'}</Text>
+                </View>
               ) : null}
-              <Text style={styles.texto}>{r.cantidad == null ? 'Sin contar' : cantidadConUnidad(r.unidad, r.cantidad)}</Text>
             </View>
           ))}
         </Caja>
@@ -136,10 +140,10 @@ export default function Tablero() {
           {ahora.masVendidos.map((x) => (
             <View key={x.nombre} style={{ gap: 4 }}>
               <View style={styles.renglon}>
-                <Text style={[styles.texto, { flex: 1 }]} numberOfLines={1}>
+                <Text style={[piezas.texto, { flex: 1 }]} numberOfLines={1}>
                   {x.nombre}
                 </Text>
-                <Text style={styles.fuerte}>{x.cantidad}</Text>
+                <Text style={piezas.fuerte}>{x.cantidad}</Text>
               </View>
               <View style={[styles.barra, { width: `${(x.cantidad / topeVendidos) * 100}%` }]} />
             </View>
@@ -165,20 +169,12 @@ export default function Tablero() {
         </Caja>
       </View>
 
-      <Pressable accessibilityRole="link" onPress={() => router.navigate('/resumen')} style={styles.historial}>
+      <Pressable accessibilityRole="link" onPress={() => router.navigate('/resumen')} style={[piezas.tarjeta, styles.historial]}>
         <Ionicons name="document-text-outline" size={20} color={colors.acento} />
-        <Text style={[styles.fuerte, { flex: 1 }]}>Ver todos los pedidos</Text>
+        <Text style={[piezas.fuerte, { flex: 1 }]}>Ver todos los pedidos</Text>
         <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
       </Pressable>
     </ScrollView>
-  );
-}
-
-function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={12}>
-      <Text style={styles.enlace}>{texto}</Text>
-    </Pressable>
   );
 }
 
@@ -196,9 +192,9 @@ function Reparto({ partes }: { partes: [string, number | undefined][] }) {
       {partes.map(([nombre, n = 0], i) => (
         <View key={nombre} style={styles.renglon}>
           <View style={[styles.muestra, { backgroundColor: COLORES_GRAFICO[i] }]} />
-          <Text style={[styles.texto, { flex: 1 }]}>{nombre}</Text>
-          <Text style={styles.fuerte}>{Math.round((n / total) * 100)}%</Text>
-          <Text style={[styles.detalle, { width: 76, textAlign: 'right' }]}>{n === 1 ? '1 pedido' : `${n} pedidos`}</Text>
+          <Text style={[piezas.texto, { flex: 1 }]}>{nombre}</Text>
+          <Text style={piezas.fuerte}>{Math.round((n / total) * 100)}%</Text>
+          <Text style={[styles.detalle, { width: 86, textAlign: 'right' }]}>{n === 1 ? '1 pedido' : `${n} pedidos`}</Text>
         </View>
       ))}
     </>
@@ -207,42 +203,19 @@ function Reparto({ partes }: { partes: [string, number | undefined][] }) {
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colors.background },
-  contenido: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl, maxWidth: 1240 },
-  error: { color: colors.danger },
-  periodos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  grilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  indicador: {
-    flexGrow: 1,
-    flexBasis: 150,
-    gap: 2,
-    padding: 14,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  valor: { color: colors.textPrimary, fontSize: 23, fontWeight: '700' },
-  delta: { color: colors.textSecondary, fontSize: 12 },
+  periodos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  grilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  indicador: { flexGrow: 1, minWidth: 0, gap: 2, paddingHorizontal: 18, paddingVertical: 16 },
+  indicadorAngosto: { paddingHorizontal: 14, paddingVertical: 12 },
+  valor: { color: colors.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: '700' },
+  delta: { color: colors.textSecondary, fontSize: 13, lineHeight: 20 },
   ancha: { flexGrow: 1.75, flexBasis: 320, minWidth: 0 },
   angosta: { flexGrow: 1, flexBasis: 280 },
   tercio: { flexGrow: 1, flexBasis: 260 },
-  renglon: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  renglon: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 21 },
   barra: { height: 10, minWidth: 2, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: colors.acento },
   reparto: { flexDirection: 'row', gap: 2, height: 28 },
   muestra: { width: 12, height: 12, borderRadius: 3 },
-  historial: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  texto: { color: colors.textPrimary, fontSize: 14 },
-  fuerte: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  detalle: { color: colors.textSecondary, fontSize: 13 },
-  enlace: { color: colors.acento, fontSize: 14, fontWeight: '600' },
+  historial: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, paddingHorizontal: 18 },
+  detalle: { color: colors.textSecondary, fontSize: 14, lineHeight: 21 },
 });

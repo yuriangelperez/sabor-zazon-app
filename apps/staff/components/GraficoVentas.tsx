@@ -3,10 +3,12 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { acentoAlpha, colors, radii, spacing, Text } from '@sabor/ui';
 import { formatPrice } from '@sabor/utils';
 
+import { LINEA } from '../constants/panel';
 import type { PuntoSerie } from '../services/periodos';
 import { Caja } from './Caja';
+import { Enlace } from './piezas';
 
-const ALTO = 210;
+const ALTO = 230;
 const pedidos = (n: number) => (n === 1 ? '1 pedido' : `${n} pedidos`);
 
 // El salto entre líneas: 1, 2 o 5 por una potencia de 10, con 4 líneas como mucho.
@@ -37,9 +39,11 @@ export function GraficoVentas({ titulo, serie, style }: { titulo: string; serie:
       style={style}
       derecha={
         serie.length ? (
-          <Pressable accessibilityRole="button" onPress={() => setTabla(!tabla)} hitSlop={12}>
-            <Text style={styles.enlace}>{tabla ? 'Ver gráfico' : 'Ver tabla'}</Text>
-          </Pressable>
+          <Enlace
+            icono={tabla ? 'stats-chart-outline' : 'list-outline'}
+            texto={tabla ? 'Ver gráfico' : 'Ver tabla'}
+            onPress={() => setTabla(!tabla)}
+          />
         ) : null
       }
     >
@@ -114,7 +118,7 @@ const styles = StyleSheet.create({
   detalle: { minHeight: 26, alignItems: 'flex-end' },
   linea: { position: 'absolute', left: 0, right: 0, height: 0, flexDirection: 'row', alignItems: 'center' },
   eje: { width: IZQUIERDA - 8, color: colors.textSecondary, fontSize: 11, textAlign: 'right' },
-  guia: { flex: 1, height: 1, marginLeft: 8, backgroundColor: colors.borderStrong },
+  guia: { flex: 1, height: 1, marginLeft: 8, backgroundColor: LINEA },
   columnas: { position: 'absolute', left: IZQUIERDA, right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   columna: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'flex-end' },
   barra: { width: '78%', maxWidth: 24, borderTopLeftRadius: radii.sm / 2, borderTopRightRadius: radii.sm / 2, backgroundColor: colors.acento },
@@ -124,5 +128,4 @@ const styles = StyleSheet.create({
   texto: { color: colors.textPrimary, fontSize: 14 },
   fuerte: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
   cantidad: { width: 84, color: colors.textSecondary, fontSize: 13, textAlign: 'right' },
-  enlace: { color: colors.acento, fontSize: 14, fontWeight: '600' },
 });

@@ -12,6 +12,8 @@ interface ButtonProps {
   variante?: Variante;
   disabled?: boolean;
   icono?: ReactNode;
+  /** Letra más chica, para botones que van de a dos en una tarjeta angosta. */
+  chico?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -33,6 +35,7 @@ export function Button({
   variante = 'primario',
   disabled = false,
   icono,
+  chico = false,
   style,
 }: ButtonProps) {
   return (
@@ -52,7 +55,7 @@ export function Button({
       ]}
     >
       {icono}
-      <Text style={[styles.label, { color: texto[variante] }]}>{label}</Text>
+      <Text style={[styles.label, chico && styles.labelChico, { color: texto[variante] }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -71,4 +74,5 @@ const styles = StyleSheet.create({
   presionado: { opacity: 0.85 },
   deshabilitado: { opacity: 0.4 },
   label: { fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  labelChico: { fontSize: 13 },
 });

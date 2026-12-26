@@ -6,8 +6,14 @@ import type { EstadoPedido, Pedido } from '@sabor/types';
 import { cambiarEstadoPedido, getPedidosActivos, mensajeError, responderTransferencia, suscribirPedidos } from '@sabor/api-client';
 
 import { avisarEnEscritorio } from '../services/notificaciones';
+import { useSonidoStore } from './useSonidoStore';
 
 const sonidoNuevoPedido = require('../assets/sonidos/nuevo_pedido.mp3');
+const REPETIR_MS = 5000; // suena hasta que alguien abre el pedido
+
+let reproducir: () => void = () => {};
+/** El sonido de pedido nuevo, una vez (botón "Probar"). */
+export const probarSonido = () => reproducir();
 
 // Pedidos que ya se anunciaron (o que ya estaban en pantalla), para que un
 // pago aprobado no suene dos veces si Mercado Pago avisa más de una vez.
@@ -33,8 +39,13 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
   ultimoNuevo: null,
 
   cargar: async () => {
+    const avisado = get().ultimoNuevo;
     try {
       const pedidos = await getPedidosActivos();
+      // Si ya lo atendieron desde otro dispositivo, acá deja de sonar.
+      if (avisado != null && avisado === get().ultimoNuevo && !pedidos.some((p) => p.numero === avisado && p.estado === 'por_aceptar')) {
+        set({ ultimoNuevo: null });
+      }
       pedidos.forEach((p) => anunciados.add(p.numero));
       set({ pedidos, error: null });
     } catch (err) {
@@ -75,6 +86,30 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
 export function usePedidosEnVivo() {
   const reproductor = useAudioPlayer(sonidoNuevoPedido);
 
+  const sonando = usePedidosEnVivoStore((s) => s.ultimoNuevo);
+  const conSonido = useSonidoStore((s) => s.activo);
+
+  useEffect(() => {
+    reproducir = () => {
+      try {
+        void reproductor.seekTo(0);
+        reproductor.play();
+      } catch {
+        // En la web el navegador puede bloquear el sonido hasta que se toque la pantalla.
+      }
+    };
+    return () => {
+      reproducir = () => {};
+    };
+  }, [reproductor]);
+
+  useEffect(() => {
+    if (sonando == null || !conSonido) return;
+    reproducir();
+    const repetir = setInterval(() => reproducir(), REPETIR_MS);
+    return () => clearInterval(repetir);
+  }, [sonando, conSonido]);
+
   useEffect(() => {
     const { cargar } = usePedidosEnVivoStore.getState();
     void cargar();
@@ -84,12 +119,6 @@ export function usePedidosEnVivo() {
       if (esNuevo) {
         anunciados.add(evento.numero);
         usePedidosEnVivoStore.setState({ ultimoNuevo: evento.numero });
-        try {
-          reproductor.seekTo(0);
-          reproductor.play();
-        } catch {
-          // En la web el navegador puede bloquear el sonido hasta que se toque la pantalla.
-        }
         if (Platform.OS !== 'web') Vibration.vibrate([0, 400, 200, 400]);
         else avisarEnEscritorio(evento.numero);
       }
@@ -105,5 +134,5 @@ export function usePedidosEnVivo() {
       clearInterval(respaldo);
       usePedidosEnVivoStore.setState({ conectado: false });
     };
-  }, [reproductor]);
+  }, []);
 }
