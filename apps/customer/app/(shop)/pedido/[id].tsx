@@ -192,7 +192,7 @@ export default function SeguimientoPedidoPantalla() {
             </View>
           ) : null}
 
-          {enApp && !cancelado && pedido.estado !== 'entregado' ? <PedirAvisos /> : null}
+          {enApp && !cancelado && pedido.estado !== 'entregado' ? <PedirAvisos pedidoId={pedido.id} /> : null}
 
           {!cancelado && !sinPagar && !sinTransferir ? (
             <View style={styles.tarjeta}>

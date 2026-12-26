@@ -18,9 +18,52 @@ function datos(s: PushSubscription): SuscripcionPush {
   return { endpoint: s.endpoint, p256dh: keys?.p256dh ?? '', auth: keys?.auth ?? '' };
 }
 
+// Lo último que eligió en este equipo: con promociones, sin ellas o nada.
+const ELECCION = 'sabor-avisos';
+type Eleccion = 'todos' | 'pedido' | 'apagados';
+
+function recordar(eleccion: Eleccion) {
+  try {
+    localStorage.setItem(ELECCION, eleccion);
+  } catch {
+    // Sin lugar para guardar: solo se pierde el recuerdo.
+  }
+}
+
+function recordada(): Eleccion | null {
+  try {
+    return localStorage.getItem(ELECCION) as Eleccion | null;
+  } catch {
+    return null;
+  }
+}
+
+export const losApago = () => recordada() === 'apagados';
+
+let renovando: Promise<void> | null = null;
+
+// Al reinstalar la app, el celular descarta la suscripción pero conserva el
+// permiso: se vuelve a suscribir solo, salvo que la persona los haya apagado.
+export function renovarAvisos(): Promise<void> {
+  renovando ??= renovar().finally(() => {
+    renovando = null;
+  });
+  return renovando;
+}
+
+async function renovar(): Promise<void> {
+  if (!hayAvisos() || Notification.permission !== 'granted' || losApago()) return;
+  const actual = await suscripcionActual();
+  if (actual && (await verSuscripcion(actual.endpoint)) !== null) return;
+  // El servidor ya la dio de baja: hace falta una nueva.
+  await actual?.unsubscribe();
+  await suscribir(recordada() !== 'pedido');
+}
+
 export async function leerAvisos(): Promise<{ estado: EstadoAvisos; promociones: boolean }> {
   if (!hayAvisos()) return { estado: 'sin_soporte', promociones: false };
   if (Notification.permission === 'denied') return { estado: 'bloqueados', promociones: false };
+  await renovarAvisos().catch(() => {}); // si falla, queda el botón para activarlos
   const actual = await suscripcionActual();
   const promociones = actual ? await verSuscripcion(actual.endpoint) : null;
   return { estado: promociones === null ? 'apagados' : 'prendidos', promociones: promociones === true };
@@ -31,6 +74,11 @@ export async function prenderAvisos(promociones: boolean): Promise<void> {
   if ((await Notification.requestPermission()) !== 'granted') {
     throw new Error('No diste permiso para los avisos. Podés cambiarlo en los ajustes del celular.');
   }
+  await suscribir(promociones);
+  recordar(promociones ? 'todos' : 'pedido');
+}
+
+async function suscribir(promociones: boolean): Promise<void> {
   const registro = await navigator.serviceWorker.ready;
   const clave = aBytes(await getClaveAvisos());
   let suscripcion = await registro.pushManager.getSubscription();
@@ -43,7 +91,14 @@ export async function prenderAvisos(promociones: boolean): Promise<void> {
   await guardarSuscripcion(datos(suscripcion), promociones);
 }
 
+// Los apaga la persona: no se vuelven a activar solos.
 export async function apagarAvisos(): Promise<void> {
+  recordar('apagados');
+  await desuscribir();
+}
+
+/** Deja de recibirlos en este equipo, sin cambiar lo que eligió. */
+export async function desuscribir(): Promise<void> {
   if (!hayAvisos()) return;
   const actual = await suscripcionActual();
   if (!actual) return;
