@@ -32,7 +32,7 @@ export default function RootLayout() {
   const faltaEntrar = conSesion === false || (cuenta != null && !(cuenta.nombre && cuenta.celular));
   useEffect(() => (enApp ? escucharCuenta() : undefined), [enApp]);
   useEffect(() => {
-    if (enApp && fuentesListas && faltaEntrar && ruta !== '/entrar') router.replace('/entrar');
+    if (enApp && fuentesListas && faltaEntrar && ruta !== '/entrar' && ruta !== '/privacidad') router.replace('/entrar');
     if (!enApp && fuentesListas && RUTAS_SOLO_APP.includes(ruta)) router.replace('/instalar');
   }, [enApp, fuentesListas, faltaEntrar, ruta]);
 
@@ -75,6 +75,7 @@ export default function RootLayout() {
         <Stack.Screen name="(shop)/checkout" options={{ title: 'Finalizar pedido' }} />
         <Stack.Screen name="(shop)/pedido/[id]" options={{ title: 'Tu pedido' }} />
         <Stack.Screen name="(shop)/empanadas" options={{ title: 'Tus empanadas' }} />
+        <Stack.Screen name="(shop)/privacidad" options={{ title: 'Privacidad' }} />
         <Stack.Screen name="(shop)/entrar" options={{ title: 'Entrar', headerShown: false }} />
         <Stack.Screen name="(shop)/sellos" options={{ title: 'Tus sellos' }} />
         <Stack.Screen name="(shop)/cuenta" options={{ title: 'Tu cuenta' }} />

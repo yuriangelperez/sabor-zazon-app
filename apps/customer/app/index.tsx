@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, spacing, Text } from '@sabor/ui';
@@ -157,6 +158,10 @@ function Pagina() {
               <Pressable accessibilityRole="button" accessibilityLabel="Términos y condiciones" onPress={() => setTerminos(true)} style={styles.pieEnlace}>
                 <Ionicons name="caret-forward" size={12} color={colors.textSecondary} />
                 <Text style={styles.pieTexto}>Términos y condiciones</Text>
+              </Pressable>
+              <Pressable accessibilityRole="link" onPress={() => router.push('/privacidad')} style={styles.pieEnlace}>
+                <Ionicons name="caret-forward" size={12} color={colors.textSecondary} />
+                <Text style={styles.pieTexto}>Privacidad</Text>
               </Pressable>
             </Contenedor>
           </View>

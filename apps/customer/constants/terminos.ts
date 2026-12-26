@@ -1,6 +1,6 @@
 // Términos y condiciones que el cliente acepta al confirmar un pedido.
 // Se muestran solo cuando toca "términos y condiciones" en el checkout.
-export const TERMINOS_ACTUALIZADOS = 'Septiembre 2026';
+export const TERMINOS_ACTUALIZADOS = 'Diciembre 2026';
 
 export const TERMINOS: { titulo: string; texto: string }[] = [
   {
@@ -31,6 +31,6 @@ export const TERMINOS: { titulo: string; texto: string }[] = [
   {
     titulo: '6. Datos personales',
     texto:
-      'Usamos tu nombre, celular y dirección solo para preparar, entregar y comunicarnos por tu pedido. No los compartimos con terceros.',
+      'Usamos tu nombre, celular y dirección solo para preparar, entregar y comunicarnos por tu pedido. El detalle está en la política de privacidad: saborysazon.xyz/privacidad.',
   },
 ];

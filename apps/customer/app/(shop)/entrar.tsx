@@ -195,6 +195,9 @@ export default function Entrar() {
           icono={girando ?? <Ionicons name="mail-outline" size={20} color={colors.sobreAcento} />}
           style={styles.boton}
         />
+        <Text accessibilityRole="link" onPress={() => router.push('/privacidad')} style={styles.privacidad}>
+          Cómo cuidamos tus datos
+        </Text>
       </>
     );
   }
@@ -263,6 +266,7 @@ function Campo({ etiqueta, valor, onChange, placeholder, autoComplete, teclado, 
 }
 
 const styles = StyleSheet.create({
+  privacidad: { color: colors.textSecondary, fontSize: 14, textAlign: 'center', textDecorationLine: 'underline', paddingVertical: spacing.sm },
   pantalla: { flex: 1, backgroundColor: colors.background },
   contenido: { flexGrow: 1, width: '100%', maxWidth: 460, alignSelf: 'center', paddingHorizontal: spacing.lg, gap: spacing.md },
   logo: { width: 128, height: 128, borderRadius: 64, alignSelf: 'center', marginBottom: spacing.lg },
