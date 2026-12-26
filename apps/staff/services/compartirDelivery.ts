@@ -47,11 +47,8 @@ export async function compartirConDelivery(pedido: Pedido) {
 const urlWhatsapp = (mensaje: string, numero?: string) =>
   `https://wa.me/${numero ?? ''}?text=${encodeURIComponent(mensaje)}`;
 
-// La página de pedidos: el panel está en el mismo dominio, en /panel.
-const sitio = () =>
-  Platform.OS === 'web'
-    ? (globalThis as unknown as { location: { origin: string } }).location.origin
-    : 'https://saborysazon.xyz';
+// La página de pedidos (el panel está en panel.saborysazon.xyz).
+const SITIO = 'https://saborysazon.xyz';
 
 /** El mensaje para el cliente según cómo va el pedido. */
 export function mensajeCliente(pedido: Pedido) {
@@ -64,7 +61,7 @@ export function mensajeCliente(pedido: Pedido) {
   if (pedido.estado === 'en_preparacion') return `${saludo} Ya estamos preparando tu pedido ${numero}.`;
   const detalle =
     pedido.metodoEntrega === 'delivery' ? 'Sale en camino a tu dirección.' : 'Ya podés pasar a retirarlo por el local.';
-  const empanadas = textoEmpanadas(pedido.items, sitio());
+  const empanadas = textoEmpanadas(pedido.items, SITIO);
   return `${saludo} Tu pedido de Sabor y Sazón está listo 🎉 ${detalle}${empanadas ? `\n\n${empanadas}` : ''}`;
 }
 

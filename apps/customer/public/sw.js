@@ -19,7 +19,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   const url = new URL(request.url);
-  // El panel del local comparte dominio: no se toca.
+  // El panel del local (en las vistas previas comparte dirección): no se toca.
   if (request.method !== 'GET' || url.origin !== self.location.origin || /^\/panel(\/|$)/.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {

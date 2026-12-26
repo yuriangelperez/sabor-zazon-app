@@ -5,8 +5,29 @@
   "outputDirectory": "dist",
   "framework": null,
   "redirects": [
-    { "source": "/admin", "destination": "/panel", "permanent": false },
-    { "source": "/admin/(.*)", "destination": "/panel", "permanent": false }
+    {
+      "source": "/panel/:ruta*",
+      "has": [{ "type": "host", "value": "saborysazon.xyz" }],
+      "destination": "https://panel.saborysazon.xyz/panel/:ruta*",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:ruta*",
+      "has": [{ "type": "host", "value": "saborysazon.xyz" }],
+      "destination": "https://panel.saborysazon.xyz/panel",
+      "permanent": false
+    },
+    {
+      "source": "/((?!panel(?:/|$)).*)",
+      "has": [{ "type": "host", "value": "panel.saborysazon.xyz" }],
+      "destination": "/panel",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:ruta*",
+      "destination": "/panel",
+      "permanent": false
+    }
   ],
   "rewrites": [
     { "source": "/panel", "destination": "/panel/index.html" },

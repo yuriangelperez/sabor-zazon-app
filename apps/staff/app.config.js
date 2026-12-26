@@ -1,7 +1,7 @@
 // En EAS el archivo llega por el secret GOOGLE_SERVICES_JSON (tipo file);
 // en local se usa el google-services.json que está ignorado por git.
 //
-// RUTA_PANEL la define scripts/construir-web.mjs: en saborysazon.xyz el panel
+// RUTA_PANEL la define scripts/construir-web.mjs: en la web el panel
 // comparte dominio con la página y vive en /panel. Sin ella no cambia nada.
 const { existsSync } = require('node:fs');
 const { join } = require('node:path');

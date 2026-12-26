@@ -1,4 +1,5 @@
-// Arma en dist/ un solo sitio para saborysazon.xyz:
+// Arma en dist/ un solo sitio. En saborysazon.xyz se ve la página y en
+// panel.saborysazon.xyz el panel (vercel.json lleva cada dirección a su lugar):
 //   /        la página de pedidos (apps/customer)
 //   /panel   el panel del local (apps/staff)
 import { spawnSync } from 'node:child_process';

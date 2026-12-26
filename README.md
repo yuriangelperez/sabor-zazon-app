@@ -102,19 +102,21 @@ Para cambiar el menú inicial: editar `supabase/catalogo-inicial.ts` y correr
 
 ### Web (Vercel)
 
-Todo vive en un solo dominio, con un único proyecto de Vercel:
+Todo sale de un único proyecto de Vercel. El panel tiene su propia dirección
+porque, si compartiera la de la página, Chrome no dejaría instalar las dos apps
+por separado (los desvíos están en `vercel.json`):
 
 | Dirección | Qué es |
 |---|---|
 | `https://saborysazon.xyz` | la página y los pedidos (`apps/customer`) |
-| `https://saborysazon.xyz/panel` | el panel del local (`apps/staff`) |
+| `https://panel.saborysazon.xyz/panel` | el panel del local (`apps/staff`); `saborysazon.xyz/panel` y `/admin` llevan ahí |
 
 1. El proyecto de Vercel es `saborysazon`, con **Root Directory** vacío (la raíz
    del repo). `sabor-zazon` es la portada anterior (`apps/landing`). El resto lo toma de `vercel.json`, que corre `npm run build:web` y
    arma las dos apps juntas en `dist/`.
 2. **Settings → Environment Variables**: `EXPO_PUBLIC_SUPABASE_URL` y
    `EXPO_PUBLIC_SUPABASE_ANON_KEY` (el `.env` no se sube).
-3. **Settings → Domains**: agregar `saborysazon.xyz` y cargar en el proveedor
+3. **Settings → Domains**: agregar `saborysazon.xyz` y `panel.saborysazon.xyz`, y cargar en el proveedor
    del dominio los registros DNS que muestra Vercel.
 4. Supabase → Edge Functions → **Secrets**: `APP_URL` = `https://saborysazon.xyz`
    (a dónde vuelve el cliente después de pagar en Mercado Pago).
