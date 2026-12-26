@@ -104,7 +104,7 @@ export default function Tablero() {
         {indicadores.map((k) => (
           <View key={k.nombre} style={[piezas.tarjeta, styles.indicador, angosta && styles.indicadorAngosto, { flexBasis: dosColumnas ? '16%' : '40%' }]}>
             <Text style={piezas.ayuda}>{k.nombre}</Text>
-            <Text style={[styles.valor, angosta && { fontSize: 21 }, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[styles.valor, (angosta || k.valor.length > 8) && { fontSize: 21 }, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
               {k.valor}
             </Text>
             {k.nota ? (
