@@ -22,6 +22,16 @@ interface Pedido {
   mp_preferencia_id: string | null;
 }
 
+// A dónde vuelve el cliente después de pagar: la página desde la que pidió, si
+// es nuestra (el dominio o una vista previa de Vercel). Si no, APP_URL.
+const PAGINAS = /^https:\/\/((www\.)?saborysazon\.xyz|saborysazon-[a-z0-9-]+-yuriperez15\.vercel\.app)$/;
+
+function urlDeVuelta(req: Request): string {
+  const origen = req.headers.get('origin') ?? '';
+  if (PAGINAS.test(origen)) return origen;
+  return (Deno.env.get('APP_URL') ?? 'https://saborysazon.xyz').replace(/\/$/, '');
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return respuesta({ error: 'Método no permitido.' }, 405);
@@ -81,7 +91,7 @@ Deno.serve(async (req) => {
     if (pedido.pago_estado === 'aprobado') return respuesta({ error: 'Este pedido ya está pagado.' }, 409);
     if (pedido.estado !== 'por_aceptar') return respuesta({ error: 'Este pedido fue cancelado.' }, 409);
 
-    const appUrl = secreto('APP_URL').replace(/\/$/, '');
+    const appUrl = urlDeVuelta(req);
     const volver = `${appUrl}/pedido/${pedido.id}?c=${encodeURIComponent(pedido.codigo_seguimiento)}&mp=1`;
     const numero = `#${String(pedido.numero).padStart(4, '0')}`;
     const vence = new Date(Date.now() + 60 * 60 * 1000); // 1 hora para pagar

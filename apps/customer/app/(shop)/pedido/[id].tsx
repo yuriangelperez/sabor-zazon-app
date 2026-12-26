@@ -6,9 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido } from '@sabor/types';
 import { mensajeError, verPedido, type SeguimientoPedido } from '@sabor/api-client';
 import { acentoAlpha, Button, colors, radii, spacing, Text } from '@sabor/ui';
-import { ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPagar, formatPrice, numeroPedido } from '@sabor/utils';
+import { empanadasDelPedido, ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPagar, formatPrice, numeroPedido } from '@sabor/utils';
 
 import { Contenedor } from '../../../components/Contenedor';
+import { GuiaEmpanadas } from '../../../components/GuiaEmpanadas';
 import { PagoTransferencia } from '../../../components/PagoTransferencia';
 import { PedirAvisos } from '../../../components/PedirAvisos';
 import { LOCAL, whatsappUrl } from '../../../constants/local';
@@ -111,6 +112,7 @@ export default function SeguimientoPedidoPantalla() {
   const sinTransferir = faltaConfirmarTransferencia(pedido.estado, pedido.transferencia);
   const rechazado = pedido.pagoEstado === 'rechazado';
   const indiceActual = PASOS.findIndex((p) => p.estado === pedido.estado);
+  const empanadas = empanadasDelPedido(pedido.items);
   const mensajeWhatsapp = `¡Hola! Te escribo por mi pedido ${numeroPedido(pedido.numero)}.`;
 
   return (
@@ -208,6 +210,14 @@ export default function SeguimientoPedidoPantalla() {
                   </View>
                 );
               })}
+            </View>
+          ) : null}
+
+          {empanadas.length && !cancelado && !sinPagar && !sinTransferir ? (
+            <View style={styles.tarjeta}>
+              <Text style={styles.subtitulo}>Cómo identificar tus empanadas</Text>
+              <Text style={[styles.textoSecundario, { textAlign: 'left' }]}>Mirá los puntos marcados en la masa.</Text>
+              <GuiaEmpanadas empanadas={empanadas} />
             </View>
           ) : null}
 

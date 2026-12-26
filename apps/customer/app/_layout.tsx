@@ -74,6 +74,7 @@ export default function RootLayout() {
         <Stack.Screen name={CARRITO} options={{ title: 'Tu pedido' }} />
         <Stack.Screen name="(shop)/checkout" options={{ title: 'Finalizar pedido' }} />
         <Stack.Screen name="(shop)/pedido/[id]" options={{ title: 'Tu pedido' }} />
+        <Stack.Screen name="(shop)/empanadas" options={{ title: 'Tus empanadas' }} />
         <Stack.Screen name="(shop)/entrar" options={{ title: 'Entrar', headerShown: false }} />
         <Stack.Screen name="(shop)/sellos" options={{ title: 'Tus sellos' }} />
         <Stack.Screen name="(shop)/cuenta" options={{ title: 'Tu cuenta' }} />

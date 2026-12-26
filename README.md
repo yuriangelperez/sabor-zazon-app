@@ -171,7 +171,8 @@ en la app.
    En **Credenciales** copiá el **Access Token** (primero el de prueba).
 3. Supabase → Edge Functions → **Secrets** → agregar:
    - `MP_ACCESS_TOKEN` = el Access Token
-   - `APP_URL` = `https://saborysazon.xyz`
+
+   Después de pagar, el cliente vuelve a la página desde la que pidió.
 4. Subir las funciones (desde la raíz del repo):
    ```bash
    npx supabase login

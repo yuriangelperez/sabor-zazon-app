@@ -9,3 +9,4 @@ export * from './categorias';
 export * from './telefono';
 export * from './cupones';
 export * from './rellenos';
+export * from './empanadas';

@@ -1,7 +1,7 @@
 import { Linking, Platform, Share } from 'react-native';
 import type { Pedido } from '@sabor/types';
 import { direccionExactaPedido, urlGoogleMaps } from '@sabor/ui';
-import { enlaceWhatsApp, faltaConfirmarTransferencia, formatPrice, numeroPedido } from '@sabor/utils';
+import { enlaceWhatsApp, faltaConfirmarTransferencia, formatPrice, numeroPedido, textoEmpanadas } from '@sabor/utils';
 
 import { CONTEXTO_MAPA } from '../constants/mapa';
 
@@ -47,6 +47,12 @@ export async function compartirConDelivery(pedido: Pedido) {
 const urlWhatsapp = (mensaje: string, numero?: string) =>
   `https://wa.me/${numero ?? ''}?text=${encodeURIComponent(mensaje)}`;
 
+// La página de pedidos: el panel está en el mismo dominio, en /panel.
+const sitio = () =>
+  Platform.OS === 'web'
+    ? (globalThis as unknown as { location: { origin: string } }).location.origin
+    : 'https://saborysazon.xyz';
+
 /** El mensaje para el cliente según cómo va el pedido. */
 export function mensajeCliente(pedido: Pedido) {
   const numero = numeroPedido(pedido.numero);
@@ -58,7 +64,8 @@ export function mensajeCliente(pedido: Pedido) {
   if (pedido.estado === 'en_preparacion') return `${saludo} Ya estamos preparando tu pedido ${numero}.`;
   const detalle =
     pedido.metodoEntrega === 'delivery' ? 'Sale en camino a tu dirección.' : 'Ya podés pasar a retirarlo por el local.';
-  return `${saludo} Tu pedido de Sabor y Sazón está listo 🎉 ${detalle}`;
+  const empanadas = textoEmpanadas(pedido.items, sitio());
+  return `${saludo} Tu pedido de Sabor y Sazón está listo 🎉 ${detalle}${empanadas ? `\n\n${empanadas}` : ''}`;
 }
 
 export const avisarCliente = (pedido: Pedido) =>
