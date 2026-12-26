@@ -275,3 +275,10 @@ sobre el local) y:
 ```sql
 update saborsazon.configuracion set local_lat = -34.4517, local_lng = -58.7778 where id = 1;
 ```
+
+## Pedidos de PedidosYa
+
+1. SQL Editor → correr `supabase/migrations/0013_pedidosya.sql` **antes** de publicar el panel (el tablero lo consulta).
+2. En el panel, Tablero → PedidosYa → **Cargar informe**: se sube el `orderDetails.csv` que se descarga de PedidosYa.
+
+Los pedidos se guardan una sola vez por número y descuentan los rellenos, salvo los que son anteriores al último conteo.

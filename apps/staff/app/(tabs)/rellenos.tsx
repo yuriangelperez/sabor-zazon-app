@@ -123,7 +123,7 @@ export default function Rellenos() {
                     {cantidadConUnidad(r.unidad, Math.abs(m.cambio))}
                   </Text>,
                   cantidadConUnidad(r.unidad, m.quedaron),
-                  m.pedidoNumero ? `Pedido #${m.pedidoNumero}` : 'Conteo',
+                  m.pedidoNumero ? `Pedido #${m.pedidoNumero}` : m.pedidosYaNumero ? `PedidosYa ${m.pedidosYaNumero}` : 'Conteo',
                 ],
               };
             })}

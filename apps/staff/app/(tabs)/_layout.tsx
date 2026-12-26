@@ -50,6 +50,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="tablero" options={{ title: 'Tablero' }} />
           <Tabs.Screen name="promociones" options={{ title: 'Promociones' }} />
           <Tabs.Screen name="resumen" options={{ title: 'Historial de pedidos' }} />
+          <Tabs.Screen name="pedidosya" options={{ title: 'PedidosYa' }} />
         </Tabs.Protected>
       </Tabs>
       <AvisoNuevoPedido />

@@ -28,7 +28,8 @@ export interface MovimientoRelleno {
   rellenoId: string;
   cambio: number;
   quedaron: number;
-  pedidoNumero: number | null; // null: lo contó el local
+  pedidoNumero: number | null; // null: lo contó el local, o fue un pedido de PedidosYa
+  pedidosYaNumero: string | null;
   creadoEn: string;
 }
 

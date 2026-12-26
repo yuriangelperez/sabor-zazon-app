@@ -36,7 +36,7 @@ export function BarraPanel({ state, navigation, lateral }: BarraProps & { latera
     .filter((n) => state.routes.some((r) => r.name === n) && (lateral || n !== 'ajustes'))
     .map((n) => {
       const { nombre, icono } = SECCIONES[n];
-      const activa = actual === n || (n === 'tablero' && actual === 'resumen');
+      const activa = actual === n || (n === 'tablero' && (actual === 'resumen' || actual === 'pedidosya'));
       const color = activa ? colors.acento : colors.textSecondary;
       const cantidad = n === 'index' ? nuevos : n === 'rellenos' ? pocos : 0;
       return (

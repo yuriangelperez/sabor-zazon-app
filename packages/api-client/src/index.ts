@@ -10,3 +10,4 @@ export * from './cuentaService';
 export * from './avisosService';
 export * from './panelService';
 export * from './compuPrincipalService';
+export * from './pedidosyaService';

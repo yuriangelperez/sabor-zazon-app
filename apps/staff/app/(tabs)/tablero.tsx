@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import type { NumerosTablero } from '@sabor/types';
-import { getTablero, mensajeError, suscribirPedidos } from '@sabor/api-client';
+import type { NumerosPedidosYa, NumerosTablero } from '@sabor/types';
+import { getPedidosYa, getTablero, mensajeError, suscribirPedidos } from '@sabor/api-client';
 import { colors, spacing, Text } from '@sabor/ui';
 import { cantidadConUnidad, formatPrice, quedaPoco } from '@sabor/utils';
 
@@ -25,17 +25,18 @@ const diferencia = (n: number) => (n === 0 ? 'Igual' : n > 0 ? `+${n}` : `−${-
 export default function Tablero() {
   const { contenido, angosta, dosColumnas } = usePagina();
   const [periodo, setPeriodo] = useState<Periodo>('hoy');
-  const [datos, setDatos] = useState<{ periodo: Periodo; ahora: NumerosTablero; antes: NumerosTablero } | null>(null);
+  const [datos, setDatos] = useState<{ periodo: Periodo; ahora: NumerosTablero; antes: NumerosTablero; pedidosYa: NumerosPedidosYa } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const rellenos = useRellenosStore((s) => s.rellenos);
 
   const cargar = useCallback(async () => {
     const p = calcularPeriodo(periodo, new Date());
-    const [ahora, antes] = await Promise.all([
+    const [ahora, antes, pedidosYa] = await Promise.all([
       getTablero(p.desde, p.hasta, periodo === 'hoy' ? 'hora' : 'dia'),
       getTablero(p.antesDesde, p.antesHasta, 'dia'),
+      getPedidosYa(p.desde, p.hasta),
     ]);
-    return { periodo, ahora, antes };
+    return { periodo, ahora, antes, pedidosYa };
   }, [periodo]);
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export default function Tablero() {
     );
   }
 
-  const { ahora, antes } = datos;
+  const { ahora, antes, pedidosYa } = datos;
   const ticket = (n: NumerosTablero) => (n.pedidos ? Math.round(n.ventas / n.pedidos) : 0);
   const topeVendidos = Math.max(1, ...ahora.masVendidos.map((x) => x.cantidad));
   const indicadores: { nombre: string; valor: string; delta: string | null; destacado?: boolean; menosEsMejor?: boolean }[] = [
@@ -169,12 +170,38 @@ export default function Tablero() {
         </Caja>
       </View>
 
+      <Caja
+        titulo="PedidosYa"
+        icono="bag-handle-outline"
+        derecha={<Enlace rol="link" texto="Cargar informe" despues="chevron-forward" onPress={() => router.navigate('/pedidosya')} />}
+      >
+        {pedidosYa.pedidos === 0 ? (
+          <Text style={styles.detalle}>No hay pedidos cargados de este período. Para verlos, cargá el informe de PedidosYa.</Text>
+        ) : (
+          <>
+            <Renglon nombre={pedidosYa.pedidos === 1 ? 'Vendido en 1 pedido' : `Vendido en ${pedidosYa.pedidos} pedidos`} valor={formatPrice(pedidosYa.vendido)} />
+            <Renglon nombre="Se quedó PedidosYa" valor={`−${formatPrice(pedidosYa.vendido - pedidosYa.neto)}`} />
+            <Renglon nombre="Te deposita PedidosYa" valor={formatPrice(pedidosYa.neto)} />
+            <Renglon nombre="Sumado a las ventas de tu página" valor={formatPrice(ahora.ventas + pedidosYa.neto)} destacado />
+          </>
+        )}
+      </Caja>
+
       <Pressable accessibilityRole="link" onPress={() => router.navigate('/resumen')} style={[piezas.tarjeta, styles.historial]}>
         <Ionicons name="document-text-outline" size={20} color={colors.acento} />
         <Text style={[piezas.fuerte, { flex: 1 }]}>Ver todos los pedidos</Text>
         <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
       </Pressable>
     </ScrollView>
+  );
+}
+
+function Renglon({ nombre, valor, destacado }: { nombre: string; valor: string; destacado?: boolean }) {
+  return (
+    <View style={styles.renglon}>
+      <Text style={[destacado ? piezas.fuerte : piezas.texto, { flex: 1 }]}>{nombre}</Text>
+      <Text style={[piezas.fuerte, destacado && { color: colors.acento }]}>{valor}</Text>
+    </View>
   );
 }
 
