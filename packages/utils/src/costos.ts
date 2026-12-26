@@ -73,7 +73,7 @@ const SAZON = { aceite: 0.15, pimenton: 0.03, adobo: 0.03, onoto: 0.02, sal: 0.0
 export const PREPARACIONES: Record<string, Preparacion> = {
   'prep-picado': { nombre: 'Picado de verduras', unidad: 'kg', una: 'kg', usa: { cebolla: 2.3, morron: 1.2, ajo: 0.12, verdeo: 0.5 }, sale: 4 },
   'prep-carne': { nombre: 'Carne mechada', unidad: 'bolsas', una: 'bolsa', usa: { carne: 5, 'prep-picado': 2, ...SAZON, arranque: 20 }, sale: 20 },
-  'prep-pollo': { nombre: 'Pollo desmechado', unidad: 'bolsas', una: 'bolsa', usa: { pollo: 5, 'prep-picado': 1.5, ...SAZON, arranque: 21 }, sale: 21 },
+  'prep-pollo': { nombre: 'Pollo desmechado', unidad: 'bolsas', una: 'bolsa', usa: { pollo: 5, 'prep-picado': 2, ...SAZON, arranque: 20 }, sale: 20 },
   'prep-porotos': {
     nombre: 'Porotos cocidos', unidad: 'kg', una: 'kg',
     usa: { porotos: 1, 'prep-picado': 0.5, aceite: 0.05, pimenton: 0.01, adobo: 0.01, sal: 0.02 }, sale: 2.3,
@@ -210,8 +210,14 @@ export function calcularCostos(
     }
   }
 
-  const tanda = (id: string) => {
+  const tanda = (id: string): { usa: Receta; sale: number; ejemplo: boolean } => {
     const r = ultima[id];
+    // El pollo se prepara como la carne (dicho por el local): hasta que carguen
+    // una de pollo, sirve la última de carne.
+    if (!r && id === 'prep-pollo') {
+      const { usa: { carne, ...resto }, sale } = tanda('prep-carne');
+      return { usa: { pollo: carne, ...resto }, sale, ejemplo: true };
+    }
     if (!r) return { usa: PREPARACIONES[id].usa, sale: PREPARACIONES[id].sale, ejemplo: true };
     return { usa: r.detalle.reduce<Receta>((acc, d) => sumar(acc, { [d.id]: d.cantidad }), {}), sale: r.salio!, ejemplo: false };
   };

@@ -92,7 +92,11 @@ export function Preparar({ datos, calculo, registrar, recargar }: PropsCostos) {
       <View style={dosColumnas ? styles.columnas : styles.pila}>
         <Caja titulo="Lo que usaron" icono="list-outline" style={dosColumnas && { flex: 1 }}>
           <Text style={piezas.ayuda}>
-            {calculo.tanda(prepara).ejemplo ? 'Son cantidades de ejemplo. Cambialas por lo que usaron.' : 'Viene cargado lo de la última vez. Cambiá solo lo distinto.'}
+            {calculo.tanda(prepara).ejemplo
+              ? prepara === 'prep-pollo' && !calculo.tanda('prep-carne').ejemplo
+                ? 'Son las cantidades de la carne, con pollo. Cambiá solo lo distinto.'
+                : 'Son cantidades de ejemplo. Cambialas por lo que usaron.'
+              : 'Viene cargado lo de la última vez. Cambiá solo lo distinto.'}
           </Text>
           <View>
             {usa.map((u, i) => {
