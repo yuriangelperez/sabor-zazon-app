@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { guardarMisDatos, mensajeError } from '@sabor/api-client';
-import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, radii, Recargar, spacing, Text, TextInput } from '@sabor/ui';
 
 import { AjustesAvisos } from '../../components/AjustesAvisos';
 import { useCuentaStore } from '../../stores/useCuentaStore';
@@ -41,7 +41,12 @@ export default function Cuenta() {
   };
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.pantalla}
+      contentContainerStyle={styles.contenido}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<Recargar />}
+    >
       <View style={styles.tarjeta}>
         {editando ? (
           <>

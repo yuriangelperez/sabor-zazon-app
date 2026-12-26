@@ -12,3 +12,5 @@ export * from './mapa/MapaItem';
 export * from './mapa/ubicacion';
 export * from './Switch';
 export * from './useInstalacion';
+export * from './datosRecargables';
+export * from './Recargar';

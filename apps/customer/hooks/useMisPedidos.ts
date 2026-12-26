@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAlRecargar } from '@sabor/ui';
 import type { EstadoPedido } from '@sabor/types';
 import { verPedido, type SeguimientoPedido } from '@sabor/api-client';
 
@@ -51,6 +52,8 @@ export function useMisPedidos() {
     return () => clearInterval(intervalo);
   }, [cargar]);
 
+  useAlRecargar(cargar);
+
   const pedidos: MiPedido[] = guardados.map((p) => ({ ...p, seguimiento: estados[p.id] ?? null }));
-  return { pedidos, enCurso: pedidos.filter(pedidoEnCurso), cargando, refrescar: cargar };
+  return { pedidos, enCurso: pedidos.filter(pedidoEnCurso), cargando };
 }

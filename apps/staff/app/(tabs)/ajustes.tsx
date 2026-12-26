@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { guardarHorario, mensajeError, pausarRecepcion } from '@sabor/api-client';
-import { Button, colors, Text } from '@sabor/ui';
+import { Button, colors, Recargar, Text } from '@sabor/ui';
 import { describirMomento, estaAbierto, HORAS_DEL_DIA, pausaVigente } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
@@ -198,7 +198,12 @@ export default function Ajustes() {
   const cobros = esDuena && config ? <CobrosPanel config={config} onGuardado={cargar} /> : null;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={contenido} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={contenido}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<Recargar />}
+    >
       {error || errorConfig ? <Text style={piezas.error}>{error ?? errorConfig}</Text> : null}
       <View style={[{ gap: 16 }, dosColumnas && { flexDirection: 'row' }]}>
         <View style={[styles.columna, dosColumnas && { flex: 1 }]}>

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAlRecargar } from '@sabor/ui';
 import type { CompuPrincipal } from '@sabor/types';
 import { elegirCompuPrincipal, getCompuPrincipal, latir, mensajeError, quitarCompuPrincipal } from '@sabor/api-client';
 import { create } from 'zustand';
@@ -91,6 +92,7 @@ function nombreCompu(): string {
 // mantiene al día el estado de la compu elegida.
 export function useLatidoCompuPrincipal() {
   const dispositivo = usePrincipalStore((s) => s.dispositivo);
+  useAlRecargar(() => useCompuPrincipalStore.getState().cargar());
 
   useEffect(() => {
     if (!PUEDE_SER_PRINCIPAL) return;

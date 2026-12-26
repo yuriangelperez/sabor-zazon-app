@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { VentasCanal, VentasParaCostos } from '@sabor/types';
 import { getVentasParaCostos, guardarAjustesCostos, mensajeError } from '@sabor/api-client';
-import { Button, colors, Text } from '@sabor/ui';
+import { Button, colors, Text, useAlRecargar } from '@sabor/ui';
 import {
   cambiosDePrecio, enumerar, faltaPrincipal, formatPrice, leerPesos, mercaderiaVendida, PREPARACIONES,
   type Canal,
@@ -50,6 +50,8 @@ export function Resumen({ datos, calculo, productos, recargar, irA }: PropsCosto
       vigente = false;
     };
   }, [traer]);
+
+  useAlRecargar(async () => setVentas(await traer()));
 
   const p = calcularPeriodo(ventas?.periodo ?? periodo, new Date());
   const dias = Math.max(1, Math.round((new Date().setHours(24, 0, 0, 0) - p.desde.getTime()) / 86_400_000));

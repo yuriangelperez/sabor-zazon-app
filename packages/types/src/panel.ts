@@ -35,10 +35,12 @@ export interface MovimientoRelleno {
 }
 
 export interface NumerosTablero {
-  ventas: number;
+  ventas: number; // lo cobrado, con envío y propina
+  propinas: number;
+  conPropina: number; // pedidos que dejaron propina
   pedidos: number;
   cancelados: number;
-  serie: { clave: string; ventas: number; pedidos: number }[]; // "20" (hora) o "2026-12-25"
+  serie: { clave: string; ventas: number; pedidos: number; propinas: number }[]; // "20" (hora) o "2026-12-25"
   masVendidos: { nombre: string; cantidad: number }[];
   pagos: Partial<Record<MetodoPago, number>>;
   entregas: Partial<Record<MetodoEntrega, number>>;

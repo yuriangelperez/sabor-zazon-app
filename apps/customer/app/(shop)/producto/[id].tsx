@@ -4,7 +4,19 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { GrupoOpciones, OpcionElegida, OpcionGrupo } from '@sabor/types';
-import { Button, Chip, colors, fuenteImagen, QuantityStepper, radii, Selector, spacing, Text, typography } from '@sabor/ui';
+import {
+  Button,
+  Chip,
+  colors,
+  fuenteImagen,
+  QuantityStepper,
+  radii,
+  Recargar,
+  Selector,
+  spacing,
+  Text,
+  typography,
+} from '@sabor/ui';
 import { cantidadElegidaEnGrupo, formatPrice, grupoCompleto, nombreVisibleGrupo, opcionesPorDefecto, opcionesValidas, precioConDescuento, precioUnitario, RELLENOS } from '@sabor/utils';
 
 import { Contenedor } from '../../../components/Contenedor';
@@ -90,7 +102,7 @@ export default function DetalleProducto() {
     <View style={styles.pantalla}>
       <Stack.Screen options={{ title: producto.nombre }} />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 + insets.bottom }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 140 + insets.bottom }} refreshControl={<Recargar />}>
         <Contenedor style={styles.contenido}>
           <Image
             source={fuenteImagen(producto.imagen)}

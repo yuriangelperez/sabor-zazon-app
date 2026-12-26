@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } fro
 import { Ionicons } from '@expo/vector-icons';
 import type { CategoriaBase, Producto } from '@sabor/types';
 import { cambiarDisponibilidad, mensajeError } from '@sabor/api-client';
-import { Button, colors, fuenteImagen, Text, TextInput } from '@sabor/ui';
+import { Button, colors, fuenteImagen, Recargar, Text, TextInput } from '@sabor/ui';
 import {
   estadoDisponibilidad,
   FILTROS_VACIOS,
@@ -91,7 +91,7 @@ export default function MenuAdmin() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={contenido} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={contenido} keyboardShouldPersistTaps="handled" refreshControl={<Recargar />}>
         <View style={styles.pestanas} accessibilityRole="tablist">
           {VISTAS.map((v) => (
             <Pressable

@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { CategoriaBase, CategoriaMomento, Producto, Relleno } from '@sabor/types';
-import { acentoAlpha, Button, Chip, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
+import { acentoAlpha, Button, Chip, colors, radii, Recargar, spacing, Text, TextInput } from '@sabor/ui';
 import { CATEGORIAS_BASE, CATEGORIAS_MOMENTO, filtrarProductos, FILTROS_VACIOS, type FiltrosMenu, RELLENOS, SECCIONES_MENU } from '@sabor/utils';
 
 import { CarritoFlotante } from '../../../components/CarritoFlotante';
@@ -113,6 +113,7 @@ export default function Menu() {
         <EstadoVacio titulo="No pudimos cargar el menú" texto={error} accion="Reintentar" onAccion={refrescar} />
       ) : (
         <SectionList
+          refreshControl={<Recargar />}
           sections={secciones}
           keyExtractor={(fila) => fila.map((p) => p.id).join('|')}
           renderItem={({ item: fila }) => (

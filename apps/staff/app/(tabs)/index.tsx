@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, Pedido } from '@sabor/types';
-import { colors, spacing, Text } from '@sabor/ui';
+import { colors, Recargar, spacing, Text } from '@sabor/ui';
 
 import { TarjetaPedido } from '../../components/TarjetaPedido';
 import { LINEA, usePagina } from '../../constants/panel';
@@ -22,12 +22,11 @@ const ANCHO_COMODO = 900;
 // RF-09: pedidos en curso, en tiempo real. En la compu, las tres columnas; en
 // el celular, una por pantalla y se pasa deslizando o tocando su nombre.
 export default function Pedidos() {
-  const { pedidos, cargando, error, cargar } = usePedidosEnVivoStore();
+  const { pedidos, cargando, error } = usePedidosEnVivoStore();
   const { borde } = usePagina();
   const [ancho, setAncho] = useState(0);
   const deslizable = useRef<ScrollView>(null);
   const [pestana, setPestana] = useState<EstadoPedido>('por_aceptar');
-  const [refrescando, setRefrescando] = useState(false);
   const [, setTic] = useState(0);
 
   // Actualiza "hace X min" y el aviso de demora.
@@ -35,12 +34,6 @@ export default function Pedidos() {
     const intervalo = setInterval(() => setTic((t) => t + 1), 30_000);
     return () => clearInterval(intervalo);
   }, []);
-
-  const refrescar = async () => {
-    setRefrescando(true);
-    await cargar();
-    setRefrescando(false);
-  };
 
   if (cargando) return <ActivityIndicator color={colors.acento} style={{ marginTop: spacing.xl }} />;
 
@@ -64,7 +57,7 @@ export default function Pedidos() {
         <View style={[styles.columnas, { paddingHorizontal: borde }, ancho < ANCHO_COMODO && { gap: 10 }]}>
           {COLUMNAS.map((c) => (
             <View key={c.estado} style={styles.columna}>
-              <Columna {...c} pegada={ancho < ANCHO_COMODO} pedidos={porEstado(c.estado)} refrescando={refrescando} onRefrescar={refrescar} />
+              <Columna {...c} pegada={ancho < ANCHO_COMODO} pedidos={porEstado(c.estado)} />
             </View>
           ))}
         </View>
@@ -105,7 +98,7 @@ export default function Pedidos() {
           >
             {COLUMNAS.map((c) => (
               <View key={c.estado} style={{ width: ancho, paddingHorizontal: borde }}>
-                <Columna {...c} pedidos={porEstado(c.estado)} refrescando={refrescando} onRefrescar={refrescar} />
+                <Columna {...c} sola pedidos={porEstado(c.estado)} />
               </View>
             ))}
           </ScrollView>
@@ -120,20 +113,18 @@ function Columna({
   color,
   vacio,
   pegada,
+  sola,
   pedidos,
-  refrescando,
-  onRefrescar,
 }: {
   titulo: string;
   color: string;
   vacio: string;
   pegada?: boolean;
+  sola?: boolean; // ocupa todo el alto, así se puede deslizar para recargar aunque esté vacía
   pedidos: Pedido[];
-  refrescando: boolean;
-  onRefrescar: () => void;
 }) {
   return (
-    <View style={[styles.lista, { borderTopColor: color }, pegada && { paddingHorizontal: 8 }]}>
+    <View style={[styles.lista, { borderTopColor: color }, pegada && { paddingHorizontal: 8 }, sola && { flexGrow: 1 }]}>
       <View style={styles.encabezado}>
         <Text accessibilityRole="header" style={styles.columnaTitulo}>
           {titulo}
@@ -143,10 +134,10 @@ function Columna({
         </View>
       </View>
       <ScrollView
-        style={{ flexGrow: 0 }}
+        style={{ flexGrow: sola ? 1 : 0 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
-        refreshControl={<RefreshControl refreshing={refrescando} onRefresh={onRefrescar} tintColor={colors.acento} />}
+        refreshControl={<Recargar />}
       >
         {pedidos.length === 0 ? <Text style={styles.vacio}>{vacio}</Text> : pedidos.map((p) => <TarjetaPedido key={p.id} pedido={p} />)}
       </ScrollView>

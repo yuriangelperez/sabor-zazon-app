@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { TipoCupon } from '@sabor/types';
-import { Button, colors, radii, spacing, Text } from '@sabor/ui';
+import { Button, colors, radii, Recargar, spacing, Text } from '@sabor/ui';
 import { textoFaltanSellos } from '@sabor/utils';
 
 import { TarjetaSellos } from '../../components/TarjetaSellos';
@@ -31,7 +31,7 @@ export default function Sellos() {
   if (!cuenta) return <ActivityIndicator color={colors.acento} style={{ marginTop: spacing.xl }} />;
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
+    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido} refreshControl={<Recargar />}>
       {cuenta.cupones.map((c) => {
         const premio = PREMIO[c.tipo];
         return (

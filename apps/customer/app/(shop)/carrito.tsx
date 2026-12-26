@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { ItemCarrito, OpcionElegida } from '@sabor/types';
-import { Button, colors, fuenteImagen, QuantityStepper, radii, spacing, Text, typography } from '@sabor/ui';
+import { Button, colors, fuenteImagen, QuantityStepper, radii, Recargar, spacing, Text, typography } from '@sabor/ui';
 import { formatPrice } from '@sabor/utils';
 
 import { ANCHO_MAXIMO, Contenedor } from '../../components/Contenedor';
@@ -35,6 +35,7 @@ export default function Carrito() {
         keyExtractor={(i) => i.key}
         renderItem={({ item }) => <FilaCarrito item={item} />}
         contentContainerStyle={styles.lista}
+        refreshControl={<Recargar />}
         ListFooterComponent={
           <>
             <Pressable onPress={() => router.push('/menu')} style={styles.seguir}>

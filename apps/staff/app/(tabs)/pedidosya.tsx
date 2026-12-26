@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NumerosPedidosYa, PedidoInformePedidosYa, Producto, ResultadoImportacion } from '@sabor/types';
 import { getNombresPedidosYa, getPedidosYa, getProductos, importarPedidosYa, mensajeError } from '@sabor/api-client';
-import { Button, colors, spacing, Text } from '@sabor/ui';
+import { Button, colors, Recargar, spacing, Text, useAlRecargar } from '@sabor/ui';
 import { formatPrice, leerInformePedidosYa, normalizarNombre, tequenosEnNombre, textoUso } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
@@ -75,6 +75,15 @@ export default function PedidosYa() {
       .then(setProductos)
       .catch((err) => setError(mensajeError(err)));
   }, []);
+  useAlRecargar(async () => {
+    try {
+      setNumeros(await traer());
+      setProductos(await getProductos());
+      setError(null);
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  });
 
   // Los productos del menú y los rellenos que solo existen dentro de los combos.
   const opciones = useMemo(() => {
@@ -143,7 +152,7 @@ export default function PedidosYa() {
     : 0;
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={contenido}>
+    <ScrollView style={styles.pantalla} contentContainerStyle={contenido} refreshControl={<Recargar />}>
       <Caja titulo="Cargar el informe" icono="cloud-upload-outline">
         <Text style={[piezas.ayuda, styles.parrafo]}>
           Descargá de PedidosYa el informe de pedidos (orderDetails.csv) y subilo acá sin abrirlo. Los pedidos que ya estaban no se

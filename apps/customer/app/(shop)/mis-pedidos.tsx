@@ -1,8 +1,8 @@
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido } from '@sabor/types';
-import { Button, colors, radii, spacing, Text } from '@sabor/ui';
+import { Button, colors, radii, Recargar, spacing, Text } from '@sabor/ui';
 import { etiquetaSeguimiento, faltaConfirmarTransferencia, faltaPagar, formatPrice, horaCorta, numeroPedido } from '@sabor/utils';
 
 import { pedidoEnCurso, useMisPedidos, type MiPedido } from '../../hooks/useMisPedidos';
@@ -26,7 +26,7 @@ function fecha(iso: string) {
 // RF-07 / RF-08: los pedidos hechos desde este dispositivo, para volver a
 // ver su estado en cualquier momento.
 export default function MisPedidos() {
-  const { pedidos, cargando, refrescar } = useMisPedidos();
+  const { pedidos, cargando } = useMisPedidos();
 
   if (cargando) return <ActivityIndicator color={colors.acento} style={{ marginTop: spacing.xl }} />;
 
@@ -50,7 +50,7 @@ export default function MisPedidos() {
     <ScrollView
       style={styles.pantalla}
       contentContainerStyle={styles.contenido}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={refrescar} tintColor={colors.acento} />}
+      refreshControl={<Recargar />}
     >
       {enCurso.length > 0 ? (
         <>

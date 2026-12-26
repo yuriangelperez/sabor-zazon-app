@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } fro
 import { Ionicons } from '@expo/vector-icons';
 import type { AvisoAutomatico, Promociones as DatosPromociones, PublicoPromocion } from '@sabor/types';
 import { getAvisosAutomaticos, getPromociones, guardarAvisoAutomatico, lanzarPromocion, mensajeError } from '@sabor/api-client';
-import { Button, colors, spacing, Text, TextInput } from '@sabor/ui';
+import { Button, colors, Recargar, spacing, Text, TextInput, useAlRecargar } from '@sabor/ui';
 
 import { Caja } from '../../components/Caja';
 import { Campo, Interruptor, Opcion, piezas, Tabla } from '../../components/piezas';
@@ -44,6 +44,8 @@ export default function Promociones() {
     void cargar();
   }, [cargar]);
 
+  useAlRecargar(cargar);
+
   if (!datos) {
     return error ? (
       <Text style={[piezas.error, { padding: spacing.md }]}>{error}</Text>
@@ -78,7 +80,7 @@ export default function Promociones() {
   };
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={contenido}>
+    <ScrollView style={styles.pantalla} contentContainerStyle={contenido} refreshControl={<Recargar />}>
       <View style={[{ gap: 16 }, dosColumnas && { flexDirection: 'row' }]}>
       <View style={[styles.columna, dosColumnas && { flex: 1.2 }]}>
         <Caja titulo="Mandar una promoción" icono="megaphone-outline">

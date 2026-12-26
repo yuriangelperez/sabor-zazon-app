@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useFocusEffect } from 'expo-router';
 import type { DatosCostos, Producto } from '@sabor/types';
 import { getCostos, getProductos, mensajeError, registrarCosto } from '@sabor/api-client';
-import { colors, spacing, Text } from '@sabor/ui';
+import { colors, Recargar, spacing, Text, useAlRecargar } from '@sabor/ui';
 import { calcularCostos } from '@sabor/utils';
 
 import { Compras } from '../../components/costos/Compras';
@@ -55,6 +55,18 @@ export default function Costos() {
     };
   }, [visita]);
 
+  // Lo escrito sin guardar vive en cada pestaña: traer los datos no lo toca.
+  useAlRecargar(async () => {
+    try {
+      const [d, p] = await Promise.all([getCostos(), getProductos()]);
+      setDatos(d);
+      setProductos(p);
+      setError(null);
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  });
+
   const calculo = useMemo(() => (datos ? calcularCostos(datos, productos, rellenos, rendimientos) : null), [datos, productos, rellenos, rendimientos]);
 
   const irA = (p: PestanaCostos, solo = false) => {
@@ -65,7 +77,13 @@ export default function Costos() {
 
   const props = datos && calculo ? { datos, calculo, productos, recargar, registrar: registrarCosto, irA } : null;
   return (
-    <ScrollView ref={lista} style={styles.pantalla} contentContainerStyle={contenido} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={lista}
+      style={styles.pantalla}
+      contentContainerStyle={contenido}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<Recargar />}
+    >
       <View style={styles.pestanas} accessibilityRole="tablist">
         {PESTANAS.map((x) => (
           <Pressable

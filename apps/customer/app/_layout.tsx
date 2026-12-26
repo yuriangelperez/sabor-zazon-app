@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { colors, useFuentesSabor } from '@sabor/ui';
+import { colors, useAlRecargar, useFuentesSabor } from '@sabor/ui';
 
 import { BarraApp, RUTAS_CON_BARRA } from '../components/BarraApp';
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
@@ -31,6 +31,7 @@ export default function RootLayout() {
   const cuenta = useCuentaStore((s) => s.cuenta);
   const faltaEntrar = conSesion === false || (cuenta != null && !(cuenta.nombre && cuenta.celular));
   useEffect(() => (enApp ? escucharCuenta() : undefined), [enApp]);
+  useAlRecargar(() => (enApp ? useCuentaStore.getState().cargar() : undefined));
   useEffect(() => {
     if (enApp && fuentesListas && faltaEntrar && ruta !== '/entrar' && ruta !== '/privacidad') router.replace('/entrar');
     if (!enApp && fuentesListas && RUTAS_SOLO_APP.includes(ruta)) router.replace('/instalar');

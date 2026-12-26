@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { useAlRecargar } from '@sabor/ui';
 import type { RellenoLocal, Rendimiento } from '@sabor/types';
 import { getRellenos, mensajeError, suscribirRellenos } from '@sabor/api-client';
 
@@ -31,6 +32,7 @@ export const useRellenosStore = create<RellenosStore>()((set) => ({
 
 // Se monta una sola vez (layout de las pestañas).
 export function useRellenosEnVivo() {
+  useAlRecargar(() => useRellenosStore.getState().cargar());
   useEffect(() => {
     const { cargar } = useRellenosStore.getState();
     void cargar();

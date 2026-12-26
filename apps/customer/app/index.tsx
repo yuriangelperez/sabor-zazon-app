@@ -4,7 +4,7 @@ import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii, spacing, Text } from '@sabor/ui';
+import { colors, radii, Recargar, spacing, Text } from '@sabor/ui';
 
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
 import { BotonPedido } from '../components/BotonPedido';
@@ -104,7 +104,12 @@ function Pagina() {
       />
 
       <View style={{ flex: 1 }}>
-        <ScrollView ref={pagina} contentContainerStyle={{ paddingBottom: insets.bottom }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={pagina}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<Recargar />}
+        >
           <EstadoLocalBanner />
           <PedidoEnCursoBanner style={styles.pedidoEnCurso} />
           <Portada onVerMenu={() => irA('menu')} />

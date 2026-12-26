@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { NumerosPedidosYa, NumerosTablero } from '@sabor/types';
 import { getPedidosYa, getTablero, mensajeError, suscribirPedidos } from '@sabor/api-client';
-import { colors, spacing, Text } from '@sabor/ui';
+import { colors, Recargar, spacing, Text, useAlRecargar } from '@sabor/ui';
 import { cantidadConUnidad, formatPrice, quedaPoco } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
@@ -57,6 +57,15 @@ export default function Tablero() {
     };
   }, [cargar]);
 
+  useAlRecargar(async () => {
+    try {
+      setDatos(await cargar());
+      setError(null);
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  });
+
   const p = useMemo(() => calcularPeriodo(datos?.periodo ?? 'hoy', new Date()), [datos]);
   if (!datos) {
     return error ? (
@@ -69,15 +78,20 @@ export default function Tablero() {
   const { ahora, antes, pedidosYa } = datos;
   const ticket = (n: NumerosTablero) => (n.pedidos ? Math.round(n.ventas / n.pedidos) : 0);
   const topeVendidos = Math.max(1, ...ahora.masVendidos.map((x) => x.cantidad));
-  const indicadores: { nombre: string; valor: string; delta: string | null; destacado?: boolean; menosEsMejor?: boolean }[] = [
+  const indicadores: { nombre: string; valor: string; delta?: string | null; nota?: string; destacado?: boolean; menosEsMejor?: boolean }[] = [
     { nombre: 'Ventas', valor: formatPrice(ahora.ventas), delta: compararCon(ahora.ventas, antes.ventas), destacado: true },
     { nombre: 'Pedidos', valor: String(ahora.pedidos), delta: compararCon(ahora.pedidos, antes.pedidos) },
     { nombre: 'Promedio por pedido', valor: formatPrice(ticket(ahora)), delta: compararCon(ticket(ahora), ticket(antes)) },
     { nombre: 'Cancelados', valor: String(ahora.cancelados), delta: diferencia(ahora.cancelados - antes.cancelados), menosEsMejor: true },
+    {
+      nombre: 'Propinas',
+      valor: formatPrice(ahora.propinas),
+      nota: ahora.conPropina ? `En ${ahora.conPropina === 1 ? '1 pedido' : `${ahora.conPropina} pedidos`}, incluidas en Ventas` : 'Nadie dejó propina',
+    },
   ];
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={contenido}>
+    <ScrollView style={styles.pantalla} contentContainerStyle={contenido} refreshControl={<Recargar />}>
       {error ? <Text style={piezas.error}>{error}</Text> : null}
       <View style={styles.periodos}>
         {PERIODOS.map((x) => (
@@ -88,12 +102,14 @@ export default function Tablero() {
 
       <View style={[styles.grilla, angosta && { gap: 10 }]}>
         {indicadores.map((k) => (
-          <View key={k.nombre} style={[piezas.tarjeta, styles.indicador, angosta && styles.indicadorAngosto, { flexBasis: dosColumnas ? '20%' : '40%' }]}>
+          <View key={k.nombre} style={[piezas.tarjeta, styles.indicador, angosta && styles.indicadorAngosto, { flexBasis: dosColumnas ? '16%' : '40%' }]}>
             <Text style={piezas.ayuda}>{k.nombre}</Text>
             <Text style={[styles.valor, angosta && { fontSize: 21 }, k.destacado && { color: colors.acento }]} numberOfLines={1} adjustsFontSizeToFit>
               {k.valor}
             </Text>
-            {k.delta ? (
+            {k.nota ? (
+              <Text style={styles.delta}>{k.nota}</Text>
+            ) : k.delta ? (
               <Text style={styles.delta}>
                 <Text style={{ color: k.delta === 'Igual' || k.delta.startsWith('−') === !!k.menosEsMejor ? BIEN : MAL, fontWeight: '700' }}>{k.delta}</Text> {p.contra}
               </Text>

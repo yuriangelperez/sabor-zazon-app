@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido, Pedido } from '@sabor/types';
 import { getPedidosEntre, LIMITE_PEDIDOS_RANGO, mensajeError, suscribirPedidos } from '@sabor/api-client';
-import { acentoAlpha, colors, radii, spacing, Text } from '@sabor/ui';
+import { acentoAlpha, colors, radii, Recargar, spacing, Text, useAlRecargar } from '@sabor/ui';
 import { ETIQUETA_ESTADO, formatPrice } from '@sabor/utils';
 
 import { Opcion } from '../../components/piezas';
@@ -71,7 +71,6 @@ export default function Resumen() {
   const { contenido } = usePagina();
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [cargando, setCargando] = useState(true);
-  const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<EstadoPedido | null>(null);
 
@@ -128,6 +127,7 @@ export default function Resumen() {
     void cargar();
     return suscribirPedidos(() => void cargar());
   }, [cargar]);
+  useAlRecargar(cargar);
 
   const stats = useMemo(() => {
     const validos = pedidos.filter((p) => !ANULADOS.includes(p.estado));
@@ -135,6 +135,7 @@ export default function Resumen() {
     return {
       cantidad: validos.length,
       ventas,
+      propinas: validos.reduce((acc, p) => acc + p.propina, 0),
       ticket: validos.length ? Math.round(ventas / validos.length) : 0,
       entregados: pedidos.filter((p) => p.estado === 'entregado').length,
       anulados: pedidos.length - validos.length,
@@ -277,6 +278,7 @@ export default function Resumen() {
               <Metrica titulo={etiquetaVenta} valor={formatPrice(stats.ventas)} destacada />
               <Metrica titulo="Pedidos" valor={String(stats.cantidad)} />
               <Metrica titulo="Ticket promedio" valor={formatPrice(stats.ticket)} />
+              <Metrica titulo="Propinas" valor={formatPrice(stats.propinas)} />
               <Metrica titulo="Entregados" valor={String(stats.entregados)} />
               <Metrica titulo="Delivery / Retiro" valor={`${stats.delivery} / ${stats.retiro}`} />
               <Metrica titulo="Cancelados" valor={String(stats.anulados)} />
@@ -299,17 +301,7 @@ export default function Resumen() {
           </View>
         }
         ListEmptyComponent={<Text style={styles.vacio}>No hay pedidos en este período.</Text>}
-        refreshControl={
-          <RefreshControl
-            refreshing={refrescando}
-            tintColor={colors.acento}
-            onRefresh={async () => {
-              setRefrescando(true);
-              await cargar();
-              setRefrescando(false);
-            }}
-          />
-        }
+        refreshControl={<Recargar />}
       />
 
       <SelectorFecha

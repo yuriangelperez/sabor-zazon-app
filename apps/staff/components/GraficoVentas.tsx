@@ -53,7 +53,10 @@ export function GraficoVentas({ titulo, serie, style }: { titulo: string; serie:
         <ScrollView style={{ maxHeight: ALTO + 60 }} nestedScrollEnabled>
           {serie.map((s) => (
             <View key={s.clave} style={styles.renglon}>
-              <Text style={[styles.texto, { flex: 1 }]}>{s.nombre}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.texto}>{s.nombre}</Text>
+                {s.propinas > 0 ? <Text style={styles.propina}>{formatPrice(s.propinas)} de propina</Text> : null}
+              </View>
               <Text style={styles.fuerte}>{formatPrice(s.ventas)}</Text>
               <Text style={styles.cantidad}>{pedidos(s.pedidos)}</Text>
             </View>
@@ -65,6 +68,7 @@ export function GraficoVentas({ titulo, serie, style }: { titulo: string; serie:
             {punto ? (
               <Text style={styles.texto} accessibilityLiveRegion="polite">
                 <Text style={styles.fuerte}>{formatPrice(punto.ventas)}</Text> {punto.nombre}, {pedidos(punto.pedidos)}
+                {punto.propinas > 0 ? `, ${formatPrice(punto.propinas)} de propina` : ''}
               </Text>
             ) : null}
           </View>
@@ -127,5 +131,6 @@ const styles = StyleSheet.create({
   renglon: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.border },
   texto: { color: colors.textPrimary, fontSize: 14 },
   fuerte: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
+  propina: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   cantidad: { width: 84, color: colors.textSecondary, fontSize: 13, textAlign: 'right' },
 });

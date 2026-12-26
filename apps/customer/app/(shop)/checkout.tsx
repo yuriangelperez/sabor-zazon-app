@@ -5,7 +5,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { METODOS_MERCADO_PAGO, type CotizacionEnvio, type MetodoEntrega, type MetodoPago, type Punto } from '@sabor/types';
 import { cotizarEnvio, crearPedido, mensajeError, ubicarAproximado } from '@sabor/api-client';
-import { abrirDireccionEnMapa, acentoAlpha, geocodificarEnCelular, Button, Chip, colors, consultaCompleta, radii, spacing, Text, TextInput } from '@sabor/ui';
+import {
+  abrirDireccionEnMapa,
+  acentoAlpha,
+  Button,
+  Chip,
+  colors,
+  consultaCompleta,
+  geocodificarEnCelular,
+  radii,
+  Recargar,
+  spacing,
+  Text,
+  TextInput,
+} from '@sabor/ui';
 import { evaluarCupon, formatPrice, TITULO_CUPON } from '@sabor/utils';
 
 import { Contenedor } from '../../components/Contenedor';
@@ -352,7 +365,11 @@ export default function Checkout() {
   return (
     <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <EstadoLocalBanner />
-      <ScrollView contentContainerStyle={{ paddingBottom: 160 + insets.bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 160 + insets.bottom }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<Recargar />}
+      >
         <Contenedor style={styles.contenido}>
           <Seccion titulo="Tus datos" icono="person-outline">
             <Campo

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido } from '@sabor/types';
 import { mensajeError, verPedido, type SeguimientoPedido } from '@sabor/api-client';
-import { acentoAlpha, Button, colors, radii, spacing, Text } from '@sabor/ui';
+import { acentoAlpha, Button, colors, radii, Recargar, spacing, Text, useAlRecargar } from '@sabor/ui';
 import { empanadasDelPedido, ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPagar, formatPrice, numeroPedido } from '@sabor/utils';
 
 import { Contenedor } from '../../../components/Contenedor';
@@ -73,6 +73,8 @@ export default function SeguimientoPedidoPantalla() {
     return () => clearInterval(intervalo);
   }, [cargar]);
 
+  useAlRecargar(cargar);
+
   // Al volver de Mercado Pago (o al abrir un pedido sin pagar) se pregunta
   // una vez si el pago ya se aprobó, por si el aviso de Mercado Pago demora.
   const pagoPendiente = pedido != null && faltaPagar(pedido.pagoEstado);
@@ -119,7 +121,7 @@ export default function SeguimientoPedidoPantalla() {
   return (
     <View style={styles.pantalla}>
       <Stack.Screen options={{ title: `Pedido ${numeroPedido(pedido.numero)}` }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }} refreshControl={<Recargar />}>
         <Contenedor style={styles.contenido}>
           {sinTransferir && codigo ? (
             <PagoTransferencia pedido={pedido} codigo={codigo} config={config} imagen={guardado?.imagen} onAviso={cargar} />

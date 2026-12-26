@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import type { MovimientoRelleno, Producto } from '@sabor/types';
 import { getMovimientosRellenos, getProductos, mensajeError } from '@sabor/api-client';
-import { colors, spacing, Text } from '@sabor/ui';
+import { colors, Recargar, spacing, Text, useAlRecargar } from '@sabor/ui';
 import { alcanzaPara, cantidadConUnidad } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
@@ -35,11 +35,17 @@ export default function Rellenos() {
   useEffect(() => {
     void cargarMovimientos();
   }, [rellenos, cargarMovimientos]);
+  const cargarProductos = useCallback(
+    () =>
+      getProductos()
+        .then(setProductos)
+        .catch((err) => setErrorDatos(mensajeError(err))),
+    []
+  );
   useEffect(() => {
-    getProductos()
-      .then(setProductos)
-      .catch((err) => setErrorDatos(mensajeError(err)));
-  }, []);
+    void cargarProductos();
+  }, [cargarProductos]);
+  useAlRecargar(cargarProductos);
 
   if (cargando) return <ActivityIndicator color={colors.acento} style={{ marginTop: spacing.xl }} />;
 
@@ -61,7 +67,7 @@ export default function Rellenos() {
   const tope = Math.max(1, ...vendibles.map((v) => v.limites[0].n));
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={contenido}>
+    <ScrollView style={styles.pantalla} contentContainerStyle={contenido} refreshControl={<Recargar />}>
       {error || errorDatos ? <Text style={piezas.error}>{error ?? errorDatos}</Text> : null}
       <Text style={piezas.intro}>
         Escribí cuánto hay ahora o usá − y +. Los pedidos que aceptás descuentan solos. Tocá la flecha para ver para qué alcanza.

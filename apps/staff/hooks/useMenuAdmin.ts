@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAlRecargar } from '@sabor/ui';
 import type { Ingrediente, Producto } from '@sabor/types';
 import { getIngredientes, getProductos, mensajeError, suscribirMenu } from '@sabor/api-client';
 import { aplicarIngredientesAgotados } from '@sabor/utils';
@@ -28,6 +29,8 @@ export function useMenuAdmin() {
     void cargar();
     return suscribirMenu(() => void cargar());
   }, [cargar]);
+
+  useAlRecargar(cargar);
 
   return { productos, ingredientes, cargando, error, recargar: cargar };
 }

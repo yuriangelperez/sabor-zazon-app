@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { mensajeError } from '@sabor/api-client';
+import { useAlRecargar } from '@sabor/ui';
 
 import { apagarAvisos, leerAvisos, prenderAvisos, type EstadoAvisos } from '../services/avisos';
 
@@ -25,6 +26,8 @@ export function useAvisos() {
     });
     return () => escucha.remove();
   }, [leer]);
+
+  useAlRecargar(leer);
 
   const cambiar = async (tarea: () => Promise<void>) => {
     if (ocupado) return;

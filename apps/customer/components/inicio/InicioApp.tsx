@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii, spacing, Text } from '@sabor/ui';
+import { colors, radii, Recargar, spacing, Text } from '@sabor/ui';
 import { textoFaltanSellos, TITULO_CUPON } from '@sabor/utils';
 
 import { useProductos } from '../../hooks/useProductos';
@@ -24,7 +24,7 @@ export function InicioApp() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Encabezado titulo={nombre ? `Hola, ${nombre}` : 'Sabor y Sazón'} derecha={<BotonPedido />} />
       <View style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 110 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 110 }} refreshControl={<Recargar />}>
           <EstadoLocalBanner />
           <PedidoEnCursoBanner style={{ paddingTop: spacing.md }} />
           <Contenedor style={styles.contenido}>

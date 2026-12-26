@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Platform, Vibration } from 'react-native';
 import { create } from 'zustand';
 import { useAudioPlayer } from 'expo-audio';
+import { useAlRecargar } from '@sabor/ui';
 import type { EstadoPedido, Pedido } from '@sabor/types';
 import { cambiarEstadoPedido, getPedidosActivos, mensajeError, responderTransferencia, suscribirPedidos } from '@sabor/api-client';
 
@@ -91,6 +92,7 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
 // en tiempo real y suena/vibra con cada pedido nuevo (RF-09 / RF-11).
 export function usePedidosEnVivo() {
   const reproductor = useAudioPlayer(sonidoNuevoPedido);
+  useAlRecargar(() => usePedidosEnVivoStore.getState().cargar());
 
   const sonando = usePedidosEnVivoStore((s) => s.ultimoNuevo);
   const conSonido = useSonidoStore((s) => s.activo);

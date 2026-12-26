@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAlRecargar } from '@sabor/ui';
 import type { ConfiguracionLocal } from '@sabor/types';
 import { getConfiguracion, getLocalAbierto, suscribirConfiguracion } from '@sabor/api-client';
 import { localAbierto } from '@sabor/utils';
@@ -11,7 +12,7 @@ export function useLocal() {
   const [abiertoEnBase, setAbiertoEnBase] = useState(false);
 
   const cargar = useCallback(() => {
-    Promise.all([getConfiguracion(), getLocalAbierto()])
+    return Promise.all([getConfiguracion(), getLocalAbierto()])
       .then(([nueva, abierto]) => {
         setConfig(nueva);
         setAbiertoEnBase(abierto);
@@ -21,16 +22,18 @@ export function useLocal() {
   }, []);
 
   useEffect(() => {
-    cargar();
-    const desuscribir = suscribirConfiguracion(cargar);
+    void cargar();
+    const desuscribir = suscribirConfiguracion(() => void cargar());
     // Que la compu principal se apague no genera ningún evento: hay que
     // consultar. De paso abre y cierra a la hora del horario.
-    const intervalo = setInterval(cargar, 30_000);
+    const intervalo = setInterval(() => void cargar(), 30_000);
     return () => {
       desuscribir();
       clearInterval(intervalo);
     };
   }, [cargar]);
+
+  useAlRecargar(cargar);
 
   const abierto = config != null && abiertoEnBase && localAbierto(config);
 

@@ -1,3 +1,5 @@
+import type { NumerosTablero } from '@sabor/types';
+
 // Períodos del tablero: hoy, esta semana (desde el lunes) y este mes, cada uno
 // contra el anterior hasta la misma altura (a las 15, los dos cuentan hasta las 15).
 export type Periodo = 'hoy' | 'semana' | 'mes';
@@ -65,11 +67,12 @@ export interface PuntoSerie {
   eje: string;
   ventas: number;
   pedidos: number;
+  propinas: number;
 }
 
 /** Completa con ceros las horas o los días sin ventas. */
-export function armarSerie(periodo: Periodo, serie: { clave: string; ventas: number; pedidos: number }[], ahora: Date): PuntoSerie[] {
-  const de = (clave: string) => serie.find((s) => s.clave === clave) ?? { ventas: 0, pedidos: 0 };
+export function armarSerie(periodo: Periodo, serie: NumerosTablero['serie'], ahora: Date): PuntoSerie[] {
+  const de = (clave: string) => serie.find((s) => s.clave === clave) ?? { ventas: 0, pedidos: 0, propinas: 0 };
 
   if (periodo === 'hoy') {
     const horas = serie.map((s) => Number(s.clave));
@@ -78,14 +81,14 @@ export function armarSerie(periodo: Periodo, serie: { clave: string; ventas: num
     const ultima = Math.max(...horas, ahora.getHours());
     return Array.from({ length: ultima - primera + 1 }, (_, i) => {
       const h = primera + i;
-      const { ventas, pedidos } = de(String(h));
-      return { clave: String(h), nombre: `${h}:00 a ${h + 1}:00`, eje: String(h), ventas, pedidos };
+      const { ventas, pedidos, propinas } = de(String(h));
+      return { clave: String(h), nombre: `${h}:00 a ${h + 1}:00`, eje: String(h), ventas, pedidos, propinas };
     });
   }
 
   const puntos: PuntoSerie[] = [];
   for (let d = inicio(periodo, ahora); d <= ahora; d = sumarDias(d, 1)) {
-    const { ventas, pedidos } = de(claveDia(d));
+    const { ventas, pedidos, propinas } = de(claveDia(d));
     const n = d.getDate();
     puntos.push({
       clave: claveDia(d),
@@ -93,6 +96,7 @@ export function armarSerie(periodo: Periodo, serie: { clave: string; ventas: num
       eje: periodo === 'semana' ? DIAS[d.getDay()].slice(0, 3) : n === 1 || n % 5 === 0 ? String(n) : '',
       ventas,
       pedidos,
+      propinas,
     });
   }
   return puntos.some((p) => p.pedidos > 0) ? puntos : [];

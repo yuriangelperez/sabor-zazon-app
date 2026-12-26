@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { useAlRecargar } from '@sabor/ui';
 import type { ConfiguracionLocal } from '@sabor/types';
 import { getConfiguracion, mensajeError, suscribirConfiguracion } from '@sabor/api-client';
 
@@ -24,6 +25,7 @@ export const useLocalStore = create<LocalStore>()((set) => ({
 
 // Se monta una sola vez (layout de las pestañas).
 export function useLocalEnVivo() {
+  useAlRecargar(() => useLocalStore.getState().cargar());
   useEffect(() => {
     const { cargar } = useLocalStore.getState();
     void cargar();
