@@ -134,6 +134,10 @@ eas env:create --environment preview --name EXPO_PUBLIC_SUPABASE_ANON_KEY --valu
 eas build -p android --profile preview      # APK con link de descarga
 ```
 
+Sin EAS, en una compu con Java 17 y el SDK de Android: `node scripts/construir-apk.mjs`
+(las variables están explicadas en el archivo). La firma no va al repositorio y hay
+que usar siempre la misma: con otra, Android no deja actualizar la app instalada.
+
 Para la Play Store: repetí `eas env:create` con `--environment production`,
 y después `eas build -p android --profile production` + `eas submit -p android`.
 
