@@ -24,6 +24,20 @@ async function guardarDispositivo(dispositivo: string | null) {
   usePrincipalStore.setState({ dispositivo });
 }
 
+// La pestaña del navegador y el panel instalado comparten lo guardado: si la
+// compu se elige en una ventana, las demás también tienen que avisar, así el
+// local sigue abierto mientras quede alguna.
+async function leerDispositivo() {
+  const guardado = await AsyncStorage.getItem(CLAVE);
+  if (guardado !== usePrincipalStore.getState().dispositivo) usePrincipalStore.setState({ dispositivo: guardado });
+}
+
+// Si mientras tanto otra ventana guardó uno nuevo, ese queda.
+async function olvidarDispositivo(viejo: string) {
+  if ((await AsyncStorage.getItem(CLAVE)) === viejo) await guardarDispositivo(null);
+  else await leerDispositivo();
+}
+
 // El tsconfig de la app no incluye los tipos del navegador.
 interface WorkerWeb {
   onmessage: (() => void) | null;
@@ -35,6 +49,8 @@ const webGlobal = globalThis as unknown as {
   URL?: { createObjectURL: (blob: object) => string; revokeObjectURL: (url: string) => void };
   crypto?: { getRandomValues: (a: Uint8Array) => Uint8Array };
   navigator?: { userAgent?: string };
+  addEventListener?: (evento: 'storage', accion: (e: { key: string | null }) => void) => void;
+  removeEventListener?: (evento: 'storage', accion: (e: { key: string | null }) => void) => void;
 };
 
 // Los navegadores frenan los timers de una pestaña en segundo plano; los de un
@@ -78,9 +94,13 @@ export function useLatidoCompuPrincipal() {
 
   useEffect(() => {
     if (!PUEDE_SER_PRINCIPAL) return;
-    AsyncStorage.getItem(CLAVE)
-      .then((guardado) => usePrincipalStore.setState({ dispositivo: guardado }))
-      .catch(() => {});
+    void leerDispositivo().catch(() => {});
+    // Avisa cuando lo cambia otra ventana.
+    const alCambiar = (e: { key: string | null }) => {
+      if (e.key === CLAVE || e.key === null) void leerDispositivo().catch(() => {});
+    };
+    webGlobal.addEventListener?.('storage', alCambiar);
+    return () => webGlobal.removeEventListener?.('storage', alCambiar);
   }, []);
 
   useEffect(() => {
@@ -97,7 +117,7 @@ export function useLatidoCompuPrincipal() {
       latir(dispositivo)
         .then((sigueSiendo) => {
           // Se eligió otra compu (o ninguna): esta deja de avisar.
-          if (activo && !sigueSiendo) void guardarDispositivo(null);
+          if (activo && !sigueSiendo) void olvidarDispositivo(dispositivo);
         })
         .catch(() => {
           // Sin internet: se reintenta en el próximo aviso.
