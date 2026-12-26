@@ -86,6 +86,12 @@ export function leerArticulos(texto: string): UsoPedidosYa[] {
   return [...usos].map(([nombre, cantidad]) => ({ nombre, cantidad }));
 }
 
+/** Cuántos tequeños dice el nombre: "tequenos fritos x10" → 10, "6 tequenos y 2 arepas" → 6. */
+export function tequenosEnNombre(nombre: string): number | null {
+  const n = /^(\d+) teque/.exec(nombre)?.[1] ?? /^teque.*\bx ?(\d+)$/.exec(nombre)?.[1];
+  return n && Number(n) > 0 ? Number(n) : null;
+}
+
 /** Los pedidos del informe. Tira un error con un mensaje para mostrar si no es ese archivo. */
 export function leerInformePedidosYa(texto: string): PedidoInformePedidosYa[] {
   const [cabeza = [], ...filas] = leerCsv(texto);

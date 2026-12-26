@@ -31,13 +31,14 @@ create table if not exists saborsazon.pedidosya_pedidos (
 create index if not exists pedidosya_pedidos_fecha_idx on saborsazon.pedidosya_pedidos (fecha desc);
 
 -- Cómo se llama cada producto en PedidosYa. `producto_id` es el del menú o el de
--- la opción de un combo ("arepa-porotos"); null: no usa rellenos.
+-- la opción de un combo ("arepa-porotos"), o "tequenos:10" si son tequeños en una
+-- cantidad que no está en el menú; null: no usa rellenos.
 create table if not exists saborsazon.pedidosya_nombres (
   nombre text primary key,
   producto_id text
 );
 
--- Los que aparecen en el primer informe (20 al 22 de diciembre de 2026).
+-- Los del primer informe (20 al 22 de diciembre de 2026) y otros tres del menú de PedidosYa.
 insert into saborsazon.pedidosya_nombres (nombre, producto_id) values
   ('tequenos x20', 'tequenos-20'),
   ('tequenos fritos x12', 'tequenos-fritos-12'),
@@ -47,7 +48,17 @@ insert into saborsazon.pedidosya_nombres (nombre, producto_id) values
   ('empanada de porotos y queso', 'empanada-domino'),
   ('empanada de pollo y queso', 'empanada-catira'),
   ('empanada de pollo', 'empanada-pollo'),
-  ('empanada de queso', 'empanada-queso')
+  ('empanada de queso', 'empanada-queso'),
+  -- Lo que trae cada uno lo pasó el local. Las arepas del combo se descuentan
+  -- por el relleno elegido.
+  ('tequenos fritos promocion', 'tequenos-promo-8'),
+  ('tequenos fritos x10', 'tequenos:10'),
+  ('6 tequenos y 2 arepas y 2 salsas', 'tequenos:6'),
+  ('6 tequenos y 2 arepas y 2 salsas > pollo', 'arepa-pollo'),
+  ('6 tequenos y 2 arepas y 2 salsas > carne', 'arepa-carne'),
+  ('6 tequenos y 2 arepas y 2 salsas > carne mechada', 'arepa-carne'),
+  ('6 tequenos y 2 arepas y 2 salsas > queso', 'arepa-queso'),
+  ('6 tequenos y 2 arepas y 2 salsas > porotos y queso', 'arepa-domino')
 on conflict (nombre) do nothing;
 
 -- Se leen y se cargan solo con las funciones de abajo (son ventas: solo la dueña).
@@ -123,6 +134,9 @@ as $$
     select 'queso-llanero', h.n * substring(t from '^(\d+) teque')::numeric
     from hechos h join saborsazon.productos p on p.id = h.id, unnest(p.acompanamientos) t
     where t ~* '^\d+ teque'
+    union all
+    select 'queso-llanero', h.n * substring(h.id from '^tequenos:(\d+)$')::numeric
+    from hechos h where h.id ~ '^tequenos:\d+$'
   )
   select usos.relleno_id, round(sum(n), 3) from usos group by 1;
 $$;

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NumerosPedidosYa, PedidoInformePedidosYa, Producto, ResultadoImportacion } from '@sabor/types';
 import { getNombresPedidosYa, getPedidosYa, getProductos, importarPedidosYa, mensajeError } from '@sabor/api-client';
 import { Button, colors, spacing, Text } from '@sabor/ui';
-import { formatPrice, leerInformePedidosYa, normalizarNombre, textoUso } from '@sabor/utils';
+import { formatPrice, leerInformePedidosYa, normalizarNombre, tequenosEnNombre, textoUso } from '@sabor/utils';
 
 import { Caja } from '../../components/Caja';
 import { Desplegable } from '../../components/Desplegable';
@@ -33,6 +33,11 @@ function fechaCorta(iso: string): string {
   const d = new Date(iso);
   return `${d.getDate()}/${d.getMonth() + 1} ${dosCifras(d.getHours())}:${dosCifras(d.getMinutes())}`;
 }
+// Tequeños en una cantidad que no está en el menú.
+const opcionTequenos = (nombre: string) => {
+  const n = tequenosEnNombre(nombre);
+  return n ? [{ id: `tequenos:${n}`, label: `${n} tequeños` }] : [];
+};
 const pedidosTexto = (n: number) => (n === 1 ? '1 pedido' : `${n} pedidos`);
 const porcentaje = (parte: number, total: number) => (total ? `${Math.round((parte / total) * 100)}%` : '0%');
 
@@ -110,7 +115,7 @@ export default function PedidosYa() {
       const porElegir = [...new Set(pedidos.flatMap((p) => p.usos.map((u) => u.nombre)))].filter((n) => !(n in conocidos));
       // Si se llama igual que en el menú, ya queda elegido (se puede cambiar).
       const elegidos = Object.fromEntries(
-        porElegir.map((n) => [n, productos.find((p) => normalizarNombre(p.nombre) === n)?.id ?? SIN_ELEGIR])
+        porElegir.map((n) => [n, productos.find((p) => normalizarNombre(p.nombre) === n)?.id ?? opcionTequenos(n)[0]?.id ?? SIN_ELEGIR])
       );
       setInforme({ pedidos, porElegir, elegidos });
     });
@@ -184,7 +189,7 @@ export default function PedidosYa() {
                       <Desplegable
                         titulo={`Qué producto es ${n}`}
                         valor={informe.elegidos[n]}
-                        opciones={opciones}
+                        opciones={[...opciones, ...opcionTequenos(n)]}
                         onChange={(id) => setInforme({ ...informe, elegidos: { ...informe.elegidos, [n]: id } })}
                       />
                     </View>
