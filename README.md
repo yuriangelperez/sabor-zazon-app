@@ -44,8 +44,8 @@ Todo vive en el esquema `saborsazon` (no choca con otros proyectos en `public`).
    `.env` de cada app (`apps/customer/.env`, `apps/staff/.env`).
    Después de `0001` y `seed`, correr en orden el resto de `supabase/migrations/`.
 5. **Ingreso de clientes en la app** (código por correo o Google), en Authentication:
-   - *Emails → Magic Link* y *Confirm signup*: que el texto incluya `{{ .Token }}`
-     (el código de 6 números). El largo se elige en *Providers → Email*.
+   - *Emails → Magic Link* y *Confirm signup*: pegar `supabase/plantillas/codigo.html`
+     (lleva `{{ .Token }}`, el código de 6 números). El largo se elige en *Providers → Email*.
    - *Emails → SMTP*: cargar un servidor propio. El de prueba de Supabase manda
      muy pocos correos por hora.
    - *Providers → Google*: Client ID y Secret de Google Cloud. Si está apagado,
