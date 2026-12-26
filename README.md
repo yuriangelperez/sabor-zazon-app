@@ -32,6 +32,18 @@ npm run staff:web      # portal de recepción
 npm run owner:web      # dashboard financiero
 ```
 
+## Probar antes de publicar
+
+Los cambios se juntan en la rama `pruebas`, que Vercel no publica. Para verlos:
+
+```bash
+git switch pruebas
+npm run probar   # trae lo último y abre la página (localhost:8081) y el panel (localhost:8082)
+```
+
+Usa la base real: un pedido hecho ahí entra de verdad. Cuando está aprobado, se pasa
+`pruebas` a `claude/diseno-nuevo` y se publica una sola vez.
+
 ## Base de datos (Supabase)
 
 Todo vive en el esquema `saborsazon` (no choca con otros proyectos en `public`).

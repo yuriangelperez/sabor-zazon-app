@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "claude/**": false } },
+  "git": { "deploymentEnabled": { "claude/**": false, "pruebas": false } },
   "installCommand": "cd ../.. && npm ci",
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
