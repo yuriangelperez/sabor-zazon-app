@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, colors, radii, Text } from '@sabor/ui';
+import { Button, colors, radii, Text, useInstalacion, type Equipo } from '@sabor/ui';
 
-import { useInstalacion, type Equipo } from '../../hooks/useInstalacion';
 import { Opcion } from '../Opcion';
 import { SellosDePrueba } from './SellosDePrueba';
 

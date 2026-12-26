@@ -27,7 +27,7 @@
     </style>
     <script>
       // El navegador ofrece instalar apenas carga, antes que la app: se guarda
-      // para usarlo desde el botón "Instalar la app" (hooks/useInstalacion).
+      // para usarlo desde el botón "Instalar la app" (packages/ui/src/useInstalacion.ts).
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         window.saborInstalar = e;

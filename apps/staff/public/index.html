@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#09090b" />
+    <link rel="manifest" href="/panel/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/panel/iconos/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Panel S&amp;S" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #09090b;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+    <script>
+      // El navegador ofrece instalar apenas carga, antes que la app: se guarda
+      // para usarlo desde Ajustes (packages/ui/src/useInstalacion.ts).
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.saborInstalar = e;
+        window.dispatchEvent(new Event('sabor-instalar'));
+      });
+    </script>
+  </head>
+  <body>
+    <noscript>Activá JavaScript en tu navegador para usar el panel.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

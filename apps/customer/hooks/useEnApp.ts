@@ -1,4 +1,4 @@
-import { useInstalacion } from './useInstalacion';
+import { useInstalacion } from '@sabor/ui';
 
 // ¿Es la app instalada (o el APK), y no la página en el navegador? Solo ahí
 // hay ingreso, sellos, cupones y barra de abajo.

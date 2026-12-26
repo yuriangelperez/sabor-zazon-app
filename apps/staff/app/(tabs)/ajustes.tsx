@@ -10,6 +10,7 @@ import { CobrosPanel } from '../../components/CobrosPanel';
 import { CompuPrincipalPanel } from '../../components/CompuPrincipalPanel';
 import { Desplegable } from '../../components/Desplegable';
 import { EnvioPanel, WhatsAppDelivery } from '../../components/EnvioPanel';
+import { InstalarPanel } from '../../components/InstalarPanel';
 import { Campo, Interruptor, piezas } from '../../components/piezas';
 import { usePagina } from '../../constants/panel';
 import { useCompuApagada } from '../../services/compuPrincipal';
@@ -208,6 +209,7 @@ export default function Ajustes() {
         <View style={[styles.columna, dosColumnas && { flex: 1 }]}>
           {envios}
           {cobros}
+          <InstalarPanel />
           {cuenta}
         </View>
       </View>

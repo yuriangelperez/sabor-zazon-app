@@ -3,10 +3,9 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { acentoAlpha, Button, colors, radii, spacing, Text } from '@sabor/ui';
+import { acentoAlpha, Button, colors, radii, spacing, Text, useInstalacion, type Equipo } from '@sabor/ui';
 
 import { Contenedor } from '../../components/Contenedor';
-import { useInstalacion, type Equipo } from '../../hooks/useInstalacion';
 
 type Icono = keyof typeof Ionicons.glyphMap;
 
