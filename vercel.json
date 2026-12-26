@@ -4,6 +4,10 @@
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
   "framework": null,
+  "redirects": [
+    { "source": "/admin", "destination": "/panel", "permanent": false },
+    { "source": "/admin/(.*)", "destination": "/panel", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/panel", "destination": "/panel/index.html" },
     { "source": "/panel/(.*)", "destination": "/panel/index.html" },
