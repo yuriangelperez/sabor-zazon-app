@@ -44,7 +44,11 @@ writeFileSync(paquete, paqueteOriginal);
 const gradle = join(android, 'app', 'build.gradle');
 const original = readFileSync(gradle, 'utf8');
 if (!/versionCode \d+/.test(original)) throw new Error('No se encontró versionCode en build.gradle.');
-writeFileSync(gradle, original.replace(/versionCode \d+/, `versionCode ${VERSION_APK}`));
+// Comprimida pesa la mitad: se descarga desde Ajustes, muchas veces con datos del celular.
+const COMPRIMIR = `
+android { packagingOptions { jniLibs { useLegacyPackaging true }; dex { useLegacyPackaging true } } }
+`;
+writeFileSync(gradle, original.replace(/versionCode \d+/, `versionCode ${VERSION_APK}`) + COMPRIMIR);
 
 correr(
   join(android, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'),

@@ -8,6 +8,7 @@ import { describirMomento, estaAbierto, HORAS_DEL_DIA, pausaVigente } from '@sab
 import { Caja } from '../../components/Caja';
 import { CobrosPanel } from '../../components/CobrosPanel';
 import { CompuPrincipalPanel } from '../../components/CompuPrincipalPanel';
+import { DescargarApk } from '../../components/DescargarApk';
 import { Desplegable } from '../../components/Desplegable';
 import { EnvioPanel, WhatsAppDelivery } from '../../components/EnvioPanel';
 import { InstalarPanel } from '../../components/InstalarPanel';
@@ -209,6 +210,7 @@ export default function Ajustes() {
         <View style={[styles.columna, dosColumnas && { flex: 1 }]}>
           {envios}
           {cobros}
+          <DescargarApk />
           <InstalarPanel />
           {cuenta}
         </View>

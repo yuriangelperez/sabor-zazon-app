@@ -145,6 +145,9 @@ Esa APK se actualiza sola: cada publicación del sitio deja la última versión 
 cuando cambia algo compilado de Android (un paquete nativo, permisos, ícono);
 `apps/staff/version-nativa.js` lo detecta y las APK viejas no bajan esa versión.
 
+La que se descarga desde Ajustes del panel es `apps/staff/public/app/panel-sabor-y-sazon.apk`:
+al armar una nueva, con un `VERSION_APK` más alto, reemplazá ese archivo.
+
 Para la Play Store: repetí `eas env:create` con `--environment production`,
 y después `eas build -p android --profile production` + `eas submit -p android`.
 

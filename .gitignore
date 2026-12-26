@@ -42,6 +42,8 @@ credentials.json
 
 # Binarios de build
 *.apk
+# La que se descarga desde Ajustes del panel
+!apps/staff/public/app/panel-sabor-y-sazon.apk
 *.aab
 *.ipa
 
