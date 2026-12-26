@@ -42,7 +42,17 @@ Todo vive en el esquema `saborsazon` (no choca con otros proyectos en `public`).
 3. **Project Settings → Data API → Exposed schemas** → agregar `saborsazon` y guardar.
 4. **Project Settings → API** → copiar *Project URL* y *anon public key* en el
    `.env` de cada app (`apps/customer/.env`, `apps/staff/.env`).
-5. **Usuarios de recepción / dueña**: Authentication → Users → *Add user*
+   Después de `0001` y `seed`, correr en orden el resto de `supabase/migrations/`.
+5. **Ingreso de clientes en la app** (código por correo o Google), en Authentication:
+   - *Emails → Magic Link* y *Confirm signup*: que el texto incluya `{{ .Token }}`
+     (el código de 6 números). El largo se elige en *Providers → Email*.
+   - *Emails → SMTP*: cargar un servidor propio. El de prueba de Supabase manda
+     muy pocos correos por hora.
+   - *Providers → Google*: Client ID y Secret de Google Cloud. Si está apagado,
+     el botón no aparece.
+   - *URL Configuration*: Site URL `https://saborysazon.xyz` y Redirect URL
+     `https://saborysazon.xyz/entrar`.
+6. **Usuarios de recepción / dueña**: Authentication → Users → *Add user*
    (email + contraseña, marcar *Auto Confirm*). Después, en el SQL Editor:
 
    ```sql

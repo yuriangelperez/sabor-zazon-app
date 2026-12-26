@@ -35,6 +35,9 @@ interface PedidosStore {
   guardarDireccion: (direccion: DireccionGuardada) => void;
   quitarDireccion: (direccion: DireccionGuardada) => void;
   quitarPedidos: (ids: string[]) => void;
+  /** Suma los de la cuenta que no estén (hechos desde otro dispositivo). */
+  sumarPedidos: (pedidos: PedidoGuardado[]) => void;
+  borrarTodo: () => void;
 }
 
 // Pedidos hechos desde este dispositivo, para poder volver a su seguimiento.
@@ -58,6 +61,15 @@ export const usePedidosStore = create<PedidosStore>()(
         set((s) => ({ direcciones: s.direcciones.filter((d) => claveDireccion(d) !== claveDireccion(direccion)) })),
       // Pedidos que ya no existen en la base (ej. borrados por el local).
       quitarPedidos: (ids) => set((s) => ({ pedidos: s.pedidos.filter((p) => !ids.includes(p.id)) })),
+      sumarPedidos: (nuevos) =>
+        set((s) => {
+          const faltan = nuevos.filter((n) => !s.pedidos.some((p) => p.id === n.id));
+          if (faltan.length === 0) return s;
+          return {
+            pedidos: [...s.pedidos, ...faltan].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)).slice(0, 20),
+          };
+        }),
+      borrarTodo: () => set({ pedidos: [], nombre: '', celular: '', direcciones: [] }),
     }),
     {
       name: 'sabor-pedidos',

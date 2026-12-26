@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { acentoAlpha, colors, radii, spacing, Text } from '@sabor/ui';
 
+import { useEnApp } from '../hooks/useEnApp';
+
 const logo = require('../assets/images/branding/logo.png');
 
 interface EncabezadoProps {
@@ -20,6 +22,7 @@ interface EncabezadoProps {
 // Barra negra con la línea fina de la bandera debajo.
 export function Encabezado({ titulo, onVolver, izquierda, centro, derecha }: EncabezadoProps) {
   const insets = useSafeAreaInsets();
+  const enApp = useEnApp();
 
   return (
     <View style={[styles.barra, { paddingTop: insets.top }]}>
@@ -40,6 +43,9 @@ export function Encabezado({ titulo, onVolver, izquierda, centro, derecha }: Enc
         )}
         {derecha ?? <Image source={logo} style={styles.logo} accessibilityLabel="Sabor y Sazón" />}
       </View>
+      {enApp ? (
+        <View style={styles.lineaApp} />
+      ) : (
       <LinearGradient
         colors={[colors.amarillo, colors.amarillo, colors.azul, colors.azul, colors.rojo, colors.rojo]}
         locations={[0, 0.34, 0.34, 0.67, 0.67, 1]}
@@ -47,6 +53,7 @@ export function Encabezado({ titulo, onVolver, izquierda, centro, derecha }: Enc
         end={{ x: 1, y: 0 }}
         style={styles.linea}
       />
+      )}
     </View>
   );
 }
@@ -97,6 +104,7 @@ const styles = StyleSheet.create({
   },
   centro: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   linea: { height: 3 },
+  lineaApp: { height: 1, backgroundColor: colors.borderStrong },
   titulo: { flex: 1, color: colors.textPrimary, fontSize: 19, fontWeight: '700' },
   marca: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   marcaTexto: { color: colors.textPrimary, fontSize: 17, fontWeight: '600' },

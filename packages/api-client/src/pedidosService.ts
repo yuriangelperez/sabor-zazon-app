@@ -34,6 +34,8 @@ export interface SeguimientoPedido {
   direccionEntrega: string | null;
   subtotal: number;
   costoEnvio: number;
+  descuento?: number; // desde la migración 0009
+  propina?: number;
   recargo: number;
   total: number;
   creadoEn: string;

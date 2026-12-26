@@ -19,7 +19,7 @@ export type Equipo = 'android' | 'iphone' | 'compu';
 const enWeb = Platform.OS === 'web' && typeof window !== 'undefined';
 
 // ¿Se abrió desde el ícono (y no desde el navegador)?
-function abiertaComoApp(): boolean {
+function estaAbiertaComoApp(): boolean {
   if (!enWeb) return true;
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -36,6 +36,7 @@ function detectarEquipo(): Equipo {
 }
 
 export function useInstalacion() {
+  const [abiertaComoApp] = useState(estaAbiertaComoApp);
   const [instalada, setInstalada] = useState(abiertaComoApp);
   const [lista, setLista] = useState(() => enWeb && window.saborInstalar != null);
 
@@ -64,5 +65,5 @@ export function useInstalacion() {
     await aviso.prompt();
   }, []);
 
-  return { instalada, equipo: detectarEquipo(), puedeInstalar: lista, instalar };
+  return { abiertaComoApp, instalada, equipo: detectarEquipo(), puedeInstalar: lista, instalar };
 }

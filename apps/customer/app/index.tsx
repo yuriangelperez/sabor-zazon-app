@@ -12,10 +12,12 @@ import { BotonEncabezado, Encabezado, Marca } from '../components/Encabezado';
 import { EstadoLocalBanner } from '../components/EstadoLocalBanner';
 import { ArmaTuArepa } from '../components/inicio/ArmaTuArepa';
 import { Contacto } from '../components/inicio/Contacto';
+import { InicioApp } from '../components/inicio/InicioApp';
 import { MenuPorCategoria } from '../components/inicio/MenuPorCategoria';
 import { Portada } from '../components/inicio/Portada';
 import { PedidoEnCursoBanner } from '../components/PedidoEnCursoBanner';
 import { LOCAL } from '../constants/local';
+import { useEnApp } from '../hooks/useEnApp';
 import { useLocal } from '../hooks/useLocal';
 import { useProductos } from '../hooks/useProductos';
 
@@ -27,9 +29,14 @@ const SECCIONES: { id: Seccion; label: string; icono: keyof typeof Ionicons.glyp
   { id: 'contacto', label: 'Contacto', icono: 'call-outline' },
 ];
 
+// En la app instalada el inicio es el menú; en el navegador, la página.
+export default function Inicio() {
+  return useEnApp() ? <InicioApp /> : <Pagina />;
+}
+
 // Página principal: portada, menú completo por categoría, armá tu arepa y
 // contacto. Todo se pide desde acá, sin iniciar sesión.
-export default function Inicio() {
+function Pagina() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { productos, cargando, error, refrescar } = useProductos();

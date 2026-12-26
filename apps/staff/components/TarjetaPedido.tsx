@@ -201,6 +201,8 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
           <View style={styles.totales}>
             <LineaTotal etiqueta="Subtotal" valor={formatPrice(pedido.subtotal)} />
             {pedido.costoEnvio > 0 ? <LineaTotal etiqueta="Envío" valor={formatPrice(pedido.costoEnvio)} /> : null}
+            {pedido.descuento > 0 ? <LineaTotal etiqueta="Cupón de sellos" valor={`−${formatPrice(pedido.descuento)}`} /> : null}
+            {pedido.propina > 0 ? <LineaTotal etiqueta="Propina" valor={formatPrice(pedido.propina)} /> : null}
             {pedido.recargo > 0 ? <LineaTotal etiqueta="Recargo Mercado Pago" valor={formatPrice(pedido.recargo)} /> : null}
             <LineaTotal
               etiqueta="Pago"
@@ -334,7 +336,7 @@ function LineaItem({ item }: { item: ItemPedido }) {
       <View style={styles.fila}>
         <Text style={styles.itemCantidad}>{item.cantidad}×</Text>
         <Text style={styles.itemNombre}>{item.nombre}</Text>
-        <Text style={styles.itemPrecio}>{formatPrice(item.precioUnitario * item.cantidad)}</Text>
+        <Text style={styles.itemPrecio}>{item.precioUnitario > 0 ? formatPrice(item.precioUnitario * item.cantidad) : 'Gratis'}</Text>
       </View>
       {[...grupos.entries()].map(([grupo, opciones]) => (
         <Text key={grupo} style={styles.itemOpcion}>

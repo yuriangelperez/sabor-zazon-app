@@ -2,3 +2,4 @@ export * from './producto';
 export * from './orden';
 export * from './usuario';
 export * from './local';
+export * from './cuenta';

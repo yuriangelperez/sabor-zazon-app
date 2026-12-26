@@ -13,13 +13,17 @@ const RUTA_PANEL = '/panel';
 function exportar(app, destino, variables = {}) {
   // --clear: las dos apps comparten la caché de Metro y las variables quedan
   // escritas en el código; sin esto una podría salir con las de la otra.
-  const { status } = spawnSync('npx', ['expo', 'export', '--platform', 'web', '--clear', '--output-dir', destino], {
+  const { status, signal, error } = spawnSync('npx', ['expo', 'export', '--platform', 'web', '--clear', '--output-dir', destino], {
     cwd: join(raiz, 'apps', app),
     env: { ...process.env, ...variables },
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
-  if (status !== 0) process.exit(status ?? 1);
+  if (status !== 0) {
+    // Con status null el proceso no terminó solo: por ejemplo, SIGKILL por falta de memoria.
+    console.error(`No se pudo armar apps/${app}: código ${status}, señal ${signal}${error ? `, ${error.message}` : ''}`);
+    process.exit(status ?? 1);
+  }
 }
 
 rmSync(salida, { recursive: true, force: true });

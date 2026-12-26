@@ -21,6 +21,7 @@ export interface ConfiguracionLocal {
   envioPorKm: number;
   envioKmMaximo: number; // no se hace delivery más lejos (distancia por calle)
   localUbicacion: Punto | null;
+  propinaActiva: boolean;
 }
 
 export type TarifaEnvio = Pick<ConfiguracionLocal, 'deliveryActivo' | 'envioBase' | 'envioPorKm' | 'envioKmMaximo'>;

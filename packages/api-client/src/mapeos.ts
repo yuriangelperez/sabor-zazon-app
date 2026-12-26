@@ -99,6 +99,7 @@ export interface ConfiguracionRow {
   envio_km_maximo: number | string;
   local_lat: number | null;
   local_lng: number | null;
+  propina_activa?: boolean; // desde la migración 0009
 }
 
 export function configuracionDesdeRow(r: ConfiguracionRow): ConfiguracionLocal {
@@ -118,6 +119,7 @@ export function configuracionDesdeRow(r: ConfiguracionRow): ConfiguracionLocal {
     envioPorKm: r.envio_por_km,
     envioKmMaximo: Number(r.envio_km_maximo),
     localUbicacion: r.local_lat == null || r.local_lng == null ? null : { lat: r.local_lat, lng: r.local_lng },
+    propinaActiva: r.propina_activa ?? false,
   };
 }
 

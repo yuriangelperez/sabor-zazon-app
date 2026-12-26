@@ -104,6 +104,8 @@ export interface NuevoPedido {
   cotizacionEnvioId?: string; // delivery: la dirección y la distancia salen de acá
   detalleDireccion?: string; // piso, depto, timbre (no se busca en el mapa)
   metodoPago: MetodoPago;
+  propinaPorcentaje?: number; // 0, 5, 10 o 15
+  cuponId?: string;
   observaciones?: string;
   terminosAceptados: boolean;
   items: { productoId: string; cantidad: number; opciones: { grupoId: string; opcionId: string; cantidad: number }[] }[];

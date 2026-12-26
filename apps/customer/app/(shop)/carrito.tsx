@@ -48,7 +48,7 @@ export default function Carrito() {
             <Text style={styles.totalLabel}>Subtotal</Text>
             <Text style={styles.totalValor}>{formatPrice(subtotal)}</Text>
           </View>
-          <Text style={styles.totalNota}>El envío, cupones y propina se calculan en el siguiente paso.</Text>
+          <Text style={styles.totalNota}>El envío se calcula en el siguiente paso.</Text>
           <Button label="Continuar" onPress={() => router.push('/checkout')} />
         </Contenedor>
       </View>

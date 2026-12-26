@@ -1,29 +1,47 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { colors, useFuentesSabor } from '@sabor/ui';
 
+import { BarraApp, RUTAS_CON_BARRA } from '../components/BarraApp';
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
 import { BotonPedido } from '../components/BotonPedido';
 import { Encabezado } from '../components/Encabezado';
+import { useEnApp } from '../hooks/useEnApp';
 import { registrarServiceWorker } from '../services/serviceWorker';
+import { escucharCuenta, useCuentaStore } from '../stores/useCuentaStore';
 
 const HOME = 'index';
 const CARRITO = '(shop)/carrito';
 // Pantallas donde el botón del carrito no aporta (ya estás pagando o pagaste).
 const SIN_CARRITO = [CARRITO, '(shop)/checkout', '(shop)/pedido/[id]', '(shop)/mis-pedidos'];
 
+// Con la dirección escrita a mano en el navegador se explica cómo instalarla.
+const RUTAS_SOLO_APP = ['/entrar', '/sellos', '/cuenta'];
+
 export default function RootLayout() {
   const fuentesListas = useFuentesSabor();
   useEffect(registrarServiceWorker, []);
 
-  if (!fuentesListas) {
+  // La cuenta existe solo en la app instalada; la página no pide ingresar.
+  const enApp = useEnApp();
+  const ruta = usePathname();
+  const conSesion = useCuentaStore((s) => s.conSesion);
+  const cuenta = useCuentaStore((s) => s.cuenta);
+  const faltaEntrar = conSesion === false || (cuenta != null && !(cuenta.nombre && cuenta.celular));
+  useEffect(() => (enApp ? escucharCuenta() : undefined), [enApp]);
+  useEffect(() => {
+    if (enApp && fuentesListas && faltaEntrar && ruta !== '/entrar') router.replace('/entrar');
+    if (!enApp && fuentesListas && RUTAS_SOLO_APP.includes(ruta)) router.replace('/instalar');
+  }, [enApp, fuentesListas, faltaEntrar, ruta]);
+
+  if (!fuentesListas || (enApp && conSesion === null)) {
     return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   }
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -36,7 +54,7 @@ export default function RootLayout() {
             return (
               <Encabezado
                 titulo={options.title}
-                onVolver={onVolver}
+                onVolver={enApp && RUTAS_CON_BARRA.includes(ruta) ? undefined : onVolver}
                 derecha={
                   SIN_CARRITO.includes(route.name) ? undefined : (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -56,9 +74,13 @@ export default function RootLayout() {
         <Stack.Screen name={CARRITO} options={{ title: 'Tu pedido' }} />
         <Stack.Screen name="(shop)/checkout" options={{ title: 'Finalizar pedido' }} />
         <Stack.Screen name="(shop)/pedido/[id]" options={{ title: 'Tu pedido' }} />
+        <Stack.Screen name="(shop)/entrar" options={{ title: 'Entrar', headerShown: false }} />
+        <Stack.Screen name="(shop)/sellos" options={{ title: 'Tus sellos' }} />
+        <Stack.Screen name="(shop)/cuenta" options={{ title: 'Tu cuenta' }} />
         <Stack.Screen name="(shop)/instalar" options={{ title: 'Instalar la app' }} />
         <Stack.Screen name="(shop)/mis-pedidos" options={{ title: 'Mis pedidos' }} />
       </Stack>
-    </>
+      {enApp && !faltaEntrar && RUTAS_CON_BARRA.includes(ruta) ? <BarraApp /> : null}
+    </View>
   );
 }

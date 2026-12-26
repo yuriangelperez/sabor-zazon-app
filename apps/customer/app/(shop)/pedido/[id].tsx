@@ -218,12 +218,14 @@ export default function SeguimientoPedidoPantalla() {
                     <Text style={styles.itemOpciones}>{item.opciones.map((o) => o.nombre).join(', ')}</Text>
                   ) : null}
                 </View>
-                <Text style={styles.itemPrecio}>{formatPrice(item.precioUnitario * item.cantidad)}</Text>
+                <Text style={styles.itemPrecio}>{item.precioUnitario > 0 ? formatPrice(item.precioUnitario * item.cantidad) : 'Gratis'}</Text>
               </View>
             ))}
             <View style={styles.separador} />
             <Linea etiqueta="Subtotal" valor={formatPrice(pedido.subtotal)} />
             <Linea etiqueta="Envío" valor={pedido.costoEnvio > 0 ? formatPrice(pedido.costoEnvio) : 'Gratis'} />
+            {pedido.descuento ? <Linea etiqueta="Cupón: arepa de regalo" valor={`−${formatPrice(pedido.descuento)}`} /> : null}
+            {pedido.propina ? <Linea etiqueta="Propina" valor={formatPrice(pedido.propina)} /> : null}
             {pedido.recargo > 0 ? <Linea etiqueta="Recargo Mercado Pago" valor={formatPrice(pedido.recargo)} /> : null}
             <View style={styles.total}>
               <Text style={styles.totalEtiqueta}>Total</Text>

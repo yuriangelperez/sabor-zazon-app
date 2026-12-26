@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { METODOS_MERCADO_PAGO, type CotizacionEnvio, type MetodoEntrega, type MetodoPago, type Punto } from '@sabor/types';
 import { cotizarEnvio, crearPedido, mensajeError, ubicarAproximado } from '@sabor/api-client';
 import { abrirDireccionEnMapa, acentoAlpha, geocodificarEnCelular, Button, Chip, colors, consultaCompleta, radii, spacing, Text, TextInput } from '@sabor/ui';
-import { formatPrice } from '@sabor/utils';
+import { evaluarCupon, formatPrice, TITULO_CUPON } from '@sabor/utils';
 
 import { Contenedor } from '../../components/Contenedor';
 import { EstadoLocalBanner } from '../../components/EstadoLocalBanner';
@@ -17,6 +17,7 @@ import { TerminosModal } from '../../components/TerminosModal';
 import { useLocal } from '../../hooks/useLocal';
 import { abrirPagoMercadoPago } from '../../hooks/usePagoMercadoPago';
 import { selectSubtotal, useCarritoStore } from '../../stores/useCarritoStore';
+import { useCuentaStore } from '../../stores/useCuentaStore';
 import { usePedidosStore, type DireccionGuardada } from '../../stores/usePedidosStore';
 
 const METODOS_PAGO: { id: MetodoPago; titulo: string; detalle: string; conRecargo: boolean; icono: keyof typeof Ionicons.glyphMap }[] = [
@@ -25,6 +26,8 @@ const METODOS_PAGO: { id: MetodoPago; titulo: string; detalle: string; conRecarg
   { id: 'billetera_virtual_checkout', titulo: 'Mercado Pago', detalle: 'Dinero en cuenta', conRecargo: true, icono: 'wallet-outline' },
   { id: 'tarjeta', titulo: 'Tarjeta', detalle: 'Débito o crédito', conRecargo: true, icono: 'card-outline' },
 ];
+
+const PROPINAS = [0, 5, 10, 15];
 
 // RF-06: checkout. Los totales de esta pantalla son una vista previa: el
 // total definitivo lo calcula la base de datos al crear el pedido.
@@ -69,6 +72,9 @@ export default function Checkout() {
   // Última dirección (+ pin) pedida o ya cotizada: evita pedirla dos veces
   // cuando el blur del campo y el botón llegan juntos.
   const consultaEnCurso = useRef('');
+  const cuenta = useCuentaStore((s) => s.cuenta);
+  const [usarCupon, setUsarCupon] = useState(false);
+  const [propinaPorcentaje, setPropinaPorcentaje] = useState(0);
   const [pago, setPago] = useState<MetodoPago | null>(null);
   const [observaciones, setObservaciones] = useState('');
   const [verTerminos, setVerTerminos] = useState(false);
@@ -244,8 +250,14 @@ export default function Checkout() {
   const envio = entrega === 'delivery' ? (cotizacion?.costo ?? 0) : 0;
   const metodo = METODOS_PAGO.find((m) => m.id === pago);
   const conMercadoPago = pago != null && METODOS_MERCADO_PAGO.includes(pago);
-  const recargo = metodo?.conRecargo ? Math.round((subtotal * (config?.recargoLinkPago ?? 0)) / 100) : 0;
-  const total = subtotal + envio + recargo;
+  const cupon = cuenta?.cupones[0];
+  const estadoCupon = cupon ? evaluarCupon(cupon, items) : null;
+  const cuponPuesto = usarCupon && estadoCupon?.sirve === true;
+  const descuento = cuponPuesto ? (estadoCupon?.descuento ?? 0) : 0;
+  const neto = subtotal - descuento;
+  const propina = config?.propinaActiva ? Math.round((neto * propinaPorcentaje) / 100) : 0;
+  const recargo = metodo?.conRecargo ? Math.round((neto * (config?.recargoLinkPago ?? 0)) / 100) : 0;
+  const total = neto + propina + envio + recargo;
 
   const faltantes = useMemo(() => {
     const f: string[] = [];
@@ -284,6 +296,8 @@ export default function Checkout() {
         cotizacionEnvioId: entrega === 'delivery' ? cotizacion?.id : undefined,
         detalleDireccion: entrega === 'delivery' ? detalleDireccion.trim() || undefined : undefined,
         metodoPago: pago,
+        propinaPorcentaje: propina > 0 ? propinaPorcentaje : undefined,
+        cuponId: cuponPuesto ? cupon?.id : undefined,
         observaciones: observaciones.trim() || undefined,
         terminosAceptados: true, // lo dice el texto al lado del botón
         items: items.map((i) => ({
@@ -311,6 +325,7 @@ export default function Checkout() {
         });
       }
       vaciar();
+      if (cuenta) void useCuentaStore.getState().cargar().catch(() => {});
       if (!conMercadoPago) {
         router.replace({ pathname: '/pedido/[id]', params: { id: creado.id, c: creado.codigoSeguimiento } });
         return;
@@ -654,6 +669,45 @@ export default function Checkout() {
             ) : null}
           </Seccion>
 
+          {cupon && estadoCupon ? (
+            <Seccion titulo="Cupón" icono="gift-outline">
+              <View style={styles.cupon}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.opcionTitulo}>{TITULO_CUPON[cupon.tipo]}</Text>
+                  <Text style={styles.avisoTexto}>{cuponPuesto ? 'Aplicado a este pedido.' : estadoCupon.motivo}</Text>
+                </View>
+                <Button
+                  label={!estadoCupon.sirve ? 'Ver menú' : cuponPuesto ? 'Quitar' : 'Usar'}
+                  variante={estadoCupon.sirve && !cuponPuesto ? 'primario' : 'contorno'}
+                  onPress={() => (estadoCupon.sirve ? setUsarCupon(!cuponPuesto) : router.replace('/'))}
+                  style={styles.cuponBoton}
+                />
+              </View>
+            </Seccion>
+          ) : null}
+
+          {config?.propinaActiva ? (
+            <Seccion titulo="Propina para el local" icono="heart-outline">
+              <View style={styles.opcionesFila} accessibilityRole="radiogroup">
+                {PROPINAS.map((p) => {
+                  const elegida = p === propinaPorcentaje;
+                  return (
+                    <Pressable
+                      key={p}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: elegida }}
+                      accessibilityLabel={p === 0 ? 'Sin propina' : `Propina del ${p}%`}
+                      onPress={() => setPropinaPorcentaje(p)}
+                      style={[styles.propina, elegida && styles.opcionSeleccionada]}
+                    >
+                      <Text style={[styles.opcionTitulo, elegida && { color: colors.acento }]}>{p === 0 ? 'Sin' : `${p}%`}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Seccion>
+          ) : null}
+
           <Seccion titulo="Observaciones" icono="chatbox-ellipses-outline">
             <TextInput
               value={observaciones}
@@ -681,6 +735,10 @@ export default function Checkout() {
               etiqueta="Envío"
               valor={entrega === 'retiro_local' ? 'Gratis' : cotizacion ? formatPrice(envio) : 'Calculá el envío'}
             />
+            {cuponPuesto && cupon ? (
+              <Linea etiqueta={`Cupón: ${TITULO_CUPON[cupon.tipo].toLowerCase()}`} valor={descuento > 0 ? `−${formatPrice(descuento)}` : 'Gratis'} />
+            ) : null}
+            {propina > 0 ? <Linea etiqueta={`Propina (${propinaPorcentaje}%)`} valor={formatPrice(propina)} /> : null}
             {recargo > 0 ? <Linea etiqueta={`Recargo Mercado Pago (${config?.recargoLinkPago}%)`} valor={formatPrice(recargo)} /> : null}
             <View style={styles.lineaTotal}>
               <Text style={styles.totalEtiqueta}>Total</Text>
@@ -888,6 +946,27 @@ const styles = StyleSheet.create({
   opcionTitulo: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
   opcionDetalle: { color: colors.textMuted, fontSize: 12 },
 
+  cupon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: 12,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.acento,
+  },
+  cuponBoton: { paddingHorizontal: spacing.md, paddingVertical: 10 },
+  propina: {
+    flex: 1,
+    minHeight: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.background,
+  },
   guardada: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -7,9 +7,7 @@ export async function getConfiguracion(): Promise<ConfiguracionLocal> {
   asegurarConfiguracion();
   const { data, error } = await supabase
     .from('configuracion')
-    .select(
-      'pausado, pausado_hasta, mensaje_pausa, horario_apertura, horario_cierre, direccion_local, alias_transferencia, cvu, titular_cuenta, recargo_link_pago, delivery_activo, envio_base, envio_por_km, envio_km_maximo, local_lat, local_lng'
-    )
+    .select('*') // no falla si todavía falta correr la última migración
     .eq('id', 1)
     .single();
   if (error) throw error;

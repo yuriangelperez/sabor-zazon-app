@@ -34,6 +34,7 @@ export const supabase = createClient(supabaseUrl || 'http://localhost', supabase
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false,
+    flowType: 'pkce', // ingreso con Google: vuelve con ?code= y no con la sesión en la dirección
   },
   realtime: {
     params: { eventsPerSecond: 10 },
