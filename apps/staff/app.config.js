@@ -6,6 +6,8 @@
 const { existsSync } = require('node:fs');
 const { join } = require('node:path');
 
+const versionNativa = require('./version-nativa');
+
 // Sin el archivo de Firebase la app se arma igual, pero no recibe avisos de
 // pedidos con la pantalla apagada o la app cerrada.
 const archivoFirebase =
@@ -17,11 +19,14 @@ module.exports = ({ config }) => ({
   ...(process.env.RUTA_PANEL
     ? { experiments: { ...config.experiments, baseUrl: process.env.RUTA_PANEL } }
     : {}),
-  // Las actualizaciones por internet son de EAS: una APK armada a mano
-  // (scripts/construir-apk.mjs) trae siempre su propio código.
-  ...(process.env.APK_LOCAL ? { updates: { ...config.updates, enabled: false } } : {}),
+  // La APK armada a mano (scripts/construir-apk.mjs) busca las actualizaciones
+  // en nuestro sitio; las deja ahí scripts/construir-web.mjs.
+  ...(process.env.APK_LOCAL
+    ? { updates: { url: `https://panel.saborysazon.xyz/panel/actualizacion/android-${versionNativa(config)}.json` } }
+    : {}),
   android: {
     ...config.android,
     googleServicesFile: archivoFirebase,
+    ...(process.env.APK_LOCAL ? { runtimeVersion: versionNativa(config) } : {}),
   },
 });

@@ -30,6 +30,7 @@ export interface MovimientoRelleno {
   quedaron: number;
   pedidoNumero: number | null; // null: lo contó el local, o fue un pedido de PedidosYa
   pedidosYaNumero: string | null;
+  costoId: number | null; // una compra o una preparación cargada en Costos
   creadoEn: string;
 }
 

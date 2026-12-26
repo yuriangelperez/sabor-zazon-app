@@ -13,12 +13,13 @@ import { useSesionStore } from '../stores/useSesionStore';
 
 type BarraProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const SECCIONES: Record<string, { nombre: string; icono: ComponentProps<typeof Ionicons>['name'] }> = {
+const SECCIONES: Record<string, { nombre: string; corto?: string; icono: ComponentProps<typeof Ionicons>['name'] }> = {
   tablero: { nombre: 'Tablero', icono: 'stats-chart-outline' },
   index: { nombre: 'Pedidos', icono: 'receipt-outline' },
   menu: { nombre: 'Menú', icono: 'restaurant-outline' },
   rellenos: { nombre: 'Rellenos', icono: 'layers-outline' },
-  promociones: { nombre: 'Promociones', icono: 'megaphone-outline' },
+  costos: { nombre: 'Costos', icono: 'wallet-outline' },
+  promociones: { nombre: 'Promociones', corto: 'Promos', icono: 'megaphone-outline' },
   ajustes: { nombre: 'Ajustes', icono: 'settings-outline' },
 };
 
@@ -35,7 +36,7 @@ export function BarraPanel({ state, navigation, lateral }: BarraProps & { latera
   const botones = Object.keys(SECCIONES)
     .filter((n) => state.routes.some((r) => r.name === n) && (lateral || n !== 'ajustes'))
     .map((n) => {
-      const { nombre, icono } = SECCIONES[n];
+      const { nombre, corto, icono } = SECCIONES[n];
       const activa = actual === n || (n === 'tablero' && (actual === 'resumen' || actual === 'pedidosya'));
       const color = activa ? colors.acento : colors.textSecondary;
       const cantidad = n === 'index' ? nuevos : n === 'rellenos' ? pocos : 0;
@@ -50,7 +51,7 @@ export function BarraPanel({ state, navigation, lateral }: BarraProps & { latera
         >
           <Ionicons name={icono} size={lateral ? 21 : 23} color={color} />
           <Text style={[lateral ? styles.filaTexto : styles.botonTexto, { color }]} numberOfLines={1}>
-            {nombre}
+            {lateral ? nombre : (corto ?? nombre)}
           </Text>
           {cantidad ? (
             <View style={[styles.numero, !lateral && styles.numeroAbajo, n === 'rellenos' && { backgroundColor: COLOR_POCO }]}>

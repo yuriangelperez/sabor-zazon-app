@@ -243,7 +243,7 @@ export default function PedidosYa() {
                 <Text style={styles.total}>{formatPrice(numeros.neto)}</Text>
               </View>
               <Text style={piezas.ayuda}>
-                Todavía no resta lo que te cuesta la mercadería.
+                Lo que te cuesta la mercadería se resta en Costos.
                 {numeros.cancelados > 0 ? ` No incluye ${pedidosTexto(numeros.cancelados)} con cancelación.` : ''}
               </Text>
             </Caja>

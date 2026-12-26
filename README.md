@@ -140,6 +140,11 @@ Sin EAS, en una compu con Java 17 y el SDK de Android: `node scripts/construir-a
 (las variables están explicadas en el archivo). La firma no va al repositorio y hay
 que usar siempre la misma: con otra, Android no deja actualizar la app instalada.
 
+Esa APK se actualiza sola: cada publicación del sitio deja la última versión en
+`/panel/actualizacion` y la app la baja al abrirse. Solo hace falta instalar otra APK
+cuando cambia algo compilado de Android (un paquete nativo, permisos, ícono);
+`apps/staff/version-nativa.js` lo detecta y las APK viejas no bajan esa versión.
+
 Para la Play Store: repetí `eas env:create` con `--environment production`,
 y después `eas build -p android --profile production` + `eas submit -p android`.
 
@@ -282,3 +287,10 @@ update saborsazon.configuracion set local_lat = -34.4517, local_lng = -58.7778 w
 2. En el panel, Tablero → PedidosYa → **Cargar informe**: se sube el `orderDetails.csv` que se descarga de PedidosYa.
 
 Los pedidos se guardan una sola vez por número y descuentan los rellenos, salvo los que son anteriores al último conteo.
+
+## Costos
+
+SQL Editor → correr `supabase/migrations/0014_costos.sql` **antes** de publicar el panel. La sección Costos
+es solo de la dueña. El costo de cada cosa es el de la última compra (o el último que se escribió), y lo que
+no tiene costo figura como "Falta": nunca se toma como $0. Carne, pollo, porotos, queso y tequeños comparten
+el stock de Rellenos.

@@ -11,3 +11,4 @@ export * from './avisosService';
 export * from './panelService';
 export * from './compuPrincipalService';
 export * from './pedidosyaService';
+export * from './costosService';

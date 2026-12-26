@@ -29,9 +29,20 @@
       "permanent": false
     }
   ],
+  "headers": [
+    {
+      "source": "/panel/actualizacion/:archivo.json",
+      "headers": [
+        { "key": "content-type", "value": "application/expo+json" },
+        { "key": "expo-protocol-version", "value": "1" },
+        { "key": "expo-sfv-version", "value": "0" },
+        { "key": "cache-control", "value": "private, max-age=0" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/panel", "destination": "/panel/index.html" },
-    { "source": "/panel/(.*)", "destination": "/panel/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/panel/((?!actualizacion/).*)", "destination": "/panel/index.html" },
+    { "source": "/((?!panel/actualizacion/).*)", "destination": "/index.html" }
   ]
 }

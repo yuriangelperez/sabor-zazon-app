@@ -41,7 +41,7 @@ export async function getMovimientosRellenos(desde: Date): Promise<MovimientoRel
   asegurarConfiguracion();
   const { data, error } = await supabase
     .from('movimientos_rellenos')
-    .select('id, relleno_id, cambio, quedaron, pedido_numero, pedidosya_numero, creado_en')
+    .select('id, relleno_id, cambio, quedaron, pedido_numero, pedidosya_numero, costo_id, creado_en')
     .gte('creado_en', desde.toISOString())
     .order('id', { ascending: false });
   if (error) throw error;
@@ -52,6 +52,7 @@ export async function getMovimientosRellenos(desde: Date): Promise<MovimientoRel
     quedaron: Number(x.quedaron),
     pedidoNumero: x.pedido_numero,
     pedidosYaNumero: x.pedidosya_numero,
+    costoId: x.costo_id,
     creadoEn: x.creado_en,
   }));
 }

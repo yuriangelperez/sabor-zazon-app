@@ -3,6 +3,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { colors } from '@sabor/ui';
 
+import { AvisoActualizacion } from '../../components/AvisoActualizacion';
 import { AvisoNuevoPedido } from '../../components/AvisoNuevoPedido';
 import { BarraPanel } from '../../components/BarraPanel';
 import { CabezalPanel } from '../../components/CabezalPanel';
@@ -48,11 +49,13 @@ export default function TabsLayout() {
         {/* Las ventas y las promociones son solo de la dueña; la base tampoco se las da a recepción. */}
         <Tabs.Protected guard={esDuena}>
           <Tabs.Screen name="tablero" options={{ title: 'Tablero' }} />
+          <Tabs.Screen name="costos" options={{ title: 'Costos' }} />
           <Tabs.Screen name="promociones" options={{ title: 'Promociones' }} />
           <Tabs.Screen name="resumen" options={{ title: 'Historial de pedidos' }} />
           <Tabs.Screen name="pedidosya" options={{ title: 'PedidosYa' }} />
         </Tabs.Protected>
       </Tabs>
+      <AvisoActualizacion />
       <AvisoNuevoPedido />
     </View>
   );
