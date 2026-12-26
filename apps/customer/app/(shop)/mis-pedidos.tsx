@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido } from '@sabor/types';
 import { Button, colors, radii, spacing, Text } from '@sabor/ui';
-import { etiquetaSeguimiento, faltaPagar, formatPrice, horaCorta, numeroPedido } from '@sabor/utils';
+import { etiquetaSeguimiento, faltaConfirmarTransferencia, faltaPagar, formatPrice, horaCorta, numeroPedido } from '@sabor/utils';
 
 import { pedidoEnCurso, useMisPedidos, type MiPedido } from '../../hooks/useMisPedidos';
 
@@ -84,7 +84,10 @@ export default function MisPedidos() {
 
 function FilaPedido({ pedido }: { pedido: MiPedido }) {
   const estado = pedido.seguimiento?.estado;
-  const sinPagar = pedido.seguimiento != null && estado === 'por_aceptar' && faltaPagar(pedido.seguimiento.pagoEstado);
+  const sinPagar =
+    pedido.seguimiento != null &&
+    estado === 'por_aceptar' &&
+    (faltaPagar(pedido.seguimiento.pagoEstado) || faltaConfirmarTransferencia(estado, pedido.seguimiento.transferencia));
   const cantidad = pedido.seguimiento?.items.reduce((acc, i) => acc + i.cantidad, 0) ?? 0;
 
   return (
@@ -99,7 +102,7 @@ function FilaPedido({ pedido }: { pedido: MiPedido }) {
           {estado ? (
             <View style={[styles.estado, { backgroundColor: sinPagar ? colors.warning : COLOR_ESTADO[estado] }]}>
               <Text style={[styles.estadoTexto, (sinPagar || ['por_aceptar', 'listo'].includes(estado)) && { color: colors.sobreAcento }]}>
-                {etiquetaSeguimiento(estado, pedido.seguimiento!.pagoEstado)}
+                {etiquetaSeguimiento(estado, pedido.seguimiento!.pagoEstado, pedido.seguimiento!.transferencia)}
               </Text>
             </View>
           ) : null}

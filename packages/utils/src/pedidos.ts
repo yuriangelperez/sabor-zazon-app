@@ -1,4 +1,4 @@
-import type { EstadoPedido, MetodoEntrega, MetodoPago, PagoEstado } from '@sabor/types';
+import type { EstadoPedido, EstadoTransferencia, MetodoEntrega, MetodoPago, PagoEstado } from '@sabor/types';
 
 // "#0042": así se muestra el número de orden en todas las apps.
 export function numeroPedido(numero: number): string {
@@ -34,8 +34,24 @@ export const ETIQUETA_PAGO_ESTADO: Record<PagoEstado, string> = {
   reembolsado: 'Reembolsado',
 };
 
+// Transferencia que el local todavía no confirmó. Si ya aceptó el pedido, da
+// por bueno el pago.
+export function faltaConfirmarTransferencia(
+  estado: EstadoPedido,
+  transferencia: EstadoTransferencia | null | undefined
+): boolean {
+  return estado === 'por_aceptar' && transferencia != null && transferencia !== 'confirmada';
+}
+
 // Lo que ve el cliente: mientras no pague, el pedido está "Falta pagar".
-export function etiquetaSeguimiento(estado: EstadoPedido, pagoEstado: PagoEstado): string {
+export function etiquetaSeguimiento(
+  estado: EstadoPedido,
+  pagoEstado: PagoEstado,
+  transferencia?: EstadoTransferencia | null
+): string {
+  if (faltaConfirmarTransferencia(estado, transferencia)) {
+    return transferencia === 'avisada' ? 'Revisando tu pago' : 'Falta transferir';
+  }
   if ((pagoEstado === 'pendiente' || pagoEstado === 'rechazado') && estado === 'por_aceptar') {
     return ETIQUETA_PAGO_ESTADO[pagoEstado];
   }

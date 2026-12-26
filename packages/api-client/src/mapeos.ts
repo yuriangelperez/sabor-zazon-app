@@ -148,6 +148,7 @@ export interface PedidoRow {
   costo_envio: number;
   metodo_pago: Pedido['metodoPago'];
   pago_estado: Pedido['pagoEstado'];
+  transferencia?: Pedido['transferencia']; // desde la migración 0008
   subtotal: number;
   recargo: number;
   descuento: number;
@@ -191,6 +192,7 @@ export function pedidoDesdeRow(r: PedidoRow): Pedido {
     costoEnvio: r.costo_envio,
     metodoPago: r.metodo_pago,
     pagoEstado: r.pago_estado ?? 'no_aplica',
+    transferencia: r.transferencia ?? null,
     subtotal: r.subtotal,
     recargo: r.recargo,
     descuento: r.descuento,

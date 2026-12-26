@@ -33,6 +33,10 @@ export type MetodoPago =
 // Un pedido con pago 'pendiente' o 'rechazado' no le aparece a recepción.
 export type PagoEstado = 'no_aplica' | 'pendiente' | 'aprobado' | 'rechazado' | 'reembolsado';
 
+// Transferencia: el cliente avisa que la hizo y el local confirma que llegó.
+// null: el pedido no se paga así (o es de antes de la migración 0008).
+export type EstadoTransferencia = 'pendiente' | 'avisada' | 'no_llego' | 'confirmada';
+
 // Métodos que se cobran con Mercado Pago (Checkout Pro).
 export const METODOS_MERCADO_PAGO: MetodoPago[] = ['tarjeta', 'billetera_virtual_checkout'];
 
@@ -76,6 +80,7 @@ export interface Pedido {
   costoEnvio: number;
   metodoPago: MetodoPago;
   pagoEstado: PagoEstado;
+  transferencia: EstadoTransferencia | null;
   subtotal: number;
   recargo: number;
   descuento: number;

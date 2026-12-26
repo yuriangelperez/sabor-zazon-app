@@ -32,7 +32,7 @@ export function PedidoEnCursoBanner({ style }: { style?: StyleProp<ViewStyle> })
           <Text style={styles.titulo}>
             {hayMas ? `Tenés ${enCurso.length} pedidos en curso` : `Tu pedido ${numeroPedido(pedido.numero)}`}
           </Text>
-          {!hayMas ? <Text style={styles.estado}>{etiquetaSeguimiento(pedido.seguimiento.estado, pedido.seguimiento.pagoEstado)}</Text> : null}
+          {!hayMas ? <Text style={styles.estado}>{etiquetaSeguimiento(pedido.seguimiento.estado, pedido.seguimiento.pagoEstado, pedido.seguimiento.transferencia)}</Text> : null}
         </View>
         <Text style={styles.ver}>Ver estado</Text>
         <Ionicons name="chevron-forward" size={18} color={colors.sobreAcento} />

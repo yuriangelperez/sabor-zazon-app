@@ -179,6 +179,12 @@ en la app.
 (titular `APRO` = aprobado, `OTHE` = rechazado). Para cobrar de verdad,
 cambiá `MP_ACCESS_TOKEN` por el de producción.
 
+### Transferencias
+
+Supabase → SQL Editor → correr `supabase/migrations/0008_transferencia.sql`
+(se puede correr antes de publicar: no cambia lo que ya funciona). Desde ahí,
+el cliente toca "Ya transferí" y recepción confirma con "Llegó el pago".
+
 ### Envío por kilómetro (TomTom + OpenStreetMap, gratis)
 
 El cliente escribe su dirección y el checkout muestra el costo del envío:

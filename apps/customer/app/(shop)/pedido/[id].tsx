@@ -6,9 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import type { EstadoPedido } from '@sabor/types';
 import { mensajeError, verPedido, type SeguimientoPedido } from '@sabor/api-client';
 import { acentoAlpha, Button, colors, radii, spacing, Text } from '@sabor/ui';
-import { ETIQUETA_PAGO, faltaPagar, formatPrice, numeroPedido } from '@sabor/utils';
+import { ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPagar, formatPrice, numeroPedido } from '@sabor/utils';
 
 import { Contenedor } from '../../../components/Contenedor';
+import { PagoTransferencia } from '../../../components/PagoTransferencia';
 import { LOCAL, whatsappUrl } from '../../../constants/local';
 import { useLocal } from '../../../hooks/useLocal';
 import { usePagoMercadoPago } from '../../../hooks/usePagoMercadoPago';
@@ -103,6 +104,8 @@ export default function SeguimientoPedidoPantalla() {
 
   const cancelado = pedido.estado === 'cancelado' || pedido.estado === 'rechazado';
   const sinPagar = !cancelado && faltaPagar(pedido.pagoEstado);
+  // Transferencia sin confirmar: el pedido arranca cuando el local ve el pago.
+  const sinTransferir = faltaConfirmarTransferencia(pedido.estado, pedido.transferencia);
   const rechazado = pedido.pagoEstado === 'rechazado';
   const indiceActual = PASOS.findIndex((p) => p.estado === pedido.estado);
   const mensajeWhatsapp = `¡Hola! Te escribo por mi pedido ${numeroPedido(pedido.numero)}.`;
@@ -112,6 +115,9 @@ export default function SeguimientoPedidoPantalla() {
       <Stack.Screen options={{ title: `Pedido ${numeroPedido(pedido.numero)}` }} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
         <Contenedor style={styles.contenido}>
+          {sinTransferir && codigo ? (
+            <PagoTransferencia pedido={pedido} codigo={codigo} config={config} imagen={guardado?.imagen} onAviso={cargar} />
+          ) : (
           <View style={styles.cabecera}>
             <Ionicons
               name={cancelado ? 'close-circle' : sinPagar ? 'card' : 'checkmark-circle'}
@@ -125,7 +131,9 @@ export default function SeguimientoPedidoPantalla() {
                   ? rechazado
                     ? 'El pago no se aprobó'
                     : 'Falta pagar tu pedido'
-                  : '¡Recibimos tu pedido!'}
+                  : pedido.transferencia === 'confirmada' && pedido.estado === 'por_aceptar'
+                    ? 'Confirmamos tu pago'
+                    : '¡Recibimos tu pedido!'}
             </Text>
             <Text style={styles.numero}>{numeroPedido(pedido.numero)}</Text>
             <Text style={styles.textoSecundario}>
@@ -138,6 +146,7 @@ export default function SeguimientoPedidoPantalla() {
                   : 'Esta pantalla se actualiza sola a medida que avanza tu pedido.'}
             </Text>
           </View>
+          )}
 
           {sinPagar ? (
             <View style={[styles.tarjeta, styles.tarjetaPago]}>
@@ -177,7 +186,7 @@ export default function SeguimientoPedidoPantalla() {
             </View>
           ) : null}
 
-          {!cancelado && !sinPagar ? (
+          {!cancelado && !sinPagar && !sinTransferir ? (
             <View style={styles.tarjeta}>
               {PASOS.map((paso, i) => {
                 const hecho = i <= indiceActual;
@@ -220,7 +229,7 @@ export default function SeguimientoPedidoPantalla() {
               <Text style={styles.totalEtiqueta}>Total</Text>
               <Text style={styles.totalValor}>{formatPrice(pedido.total)}</Text>
             </View>
-            {pedido.pagoEstado === 'aprobado' ? (
+            {pedido.pagoEstado === 'aprobado' || pedido.transferencia === 'confirmada' ? (
               <View style={styles.pagado}>
                 <Ionicons name="checkmark-circle" size={16} color={colors.success} />
                 <Text style={styles.pagadoTexto}>Pagado con {ETIQUETA_PAGO[pedido.metodoPago]}</Text>
@@ -228,7 +237,8 @@ export default function SeguimientoPedidoPantalla() {
             ) : null}
           </View>
 
-          {pedido.metodoPago === 'billetera_virtual_alias' && config?.aliasTransferencia && !cancelado ? (
+          {/* Pedidos de antes de la confirmación de transferencias. */}
+          {pedido.metodoPago === 'billetera_virtual_alias' && !pedido.transferencia && config?.aliasTransferencia && !cancelado ? (
             <View style={[styles.tarjeta, styles.tarjetaPago]}>
               <Text style={styles.subtitulo}>Datos para transferir</Text>
               <Linea etiqueta="Alias" valor={config.aliasTransferencia} />

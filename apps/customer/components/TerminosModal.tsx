@@ -5,15 +5,13 @@ import { Button, colors, radii, spacing, Text } from '@sabor/ui';
 
 import { TERMINOS, TERMINOS_ACTUALIZADOS } from '../constants/terminos';
 
-// Hoja con los términos y condiciones. "Acepto" los marca como aceptados.
+// Hoja con los términos y condiciones (se aceptan al confirmar el pedido).
 export function TerminosModal({
   visible,
   onCerrar,
-  onAceptar,
 }: {
   visible: boolean;
   onCerrar: () => void;
-  onAceptar: () => void;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -36,7 +34,7 @@ export function TerminosModal({
             ))}
             <Text style={styles.fecha}>Última actualización: {TERMINOS_ACTUALIZADOS}</Text>
           </ScrollView>
-          <Button label="Acepto los términos" onPress={onAceptar} />
+          <Button label="Volver al pedido" onPress={onCerrar} />
         </Pressable>
       </Pressable>
     </Modal>

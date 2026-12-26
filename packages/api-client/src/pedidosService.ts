@@ -1,13 +1,13 @@
-import type { EstadoPedido, NuevoPedido, Pedido, PedidoCreado } from '@sabor/types';
+import type { EstadoPedido, EstadoTransferencia, NuevoPedido, Pedido, PedidoCreado } from '@sabor/types';
 import { ESTADOS_ACTIVOS, PAGOS_VISIBLES } from '@sabor/types';
 
 import { pedidoDesdeRow, type PedidoRow } from './mapeos';
 import { asegurarConfiguracion, ESQUEMA, supabase, supabaseConfigurado } from './supabaseClient';
 
+// Con * el tablero sigue andando aunque todavía no se haya corrido la última
+// migración (pedir por nombre una columna que falta da error).
 const COLUMNAS_PEDIDO = `
-  id, numero, estado, nombre_cliente, celular_cliente, metodo_entrega, zona_envio_id,
-  direccion_entrega, direccion_mapa, ubicacion_marcada, distancia_envio_m, entrega_lat, entrega_lng, costo_envio, metodo_pago, pago_estado, subtotal, recargo, descuento, propina, total,
-  observaciones, creado_en, aceptado_en, listo_en, entregado_en, cancelado_en,
+  *,
   items_pedido ( id, producto_id, nombre, cantidad, precio_unitario, opciones, acompanamientos )
 `;
 
@@ -30,6 +30,7 @@ export interface SeguimientoPedido {
   metodoEntrega: Pedido['metodoEntrega'];
   metodoPago: Pedido['metodoPago'];
   pagoEstado: Pedido['pagoEstado'];
+  transferencia?: EstadoTransferencia | null;
   direccionEntrega: string | null;
   subtotal: number;
   costoEnvio: number;
@@ -47,6 +48,13 @@ export async function verPedido(id: string, codigo: string): Promise<Seguimiento
   if (!data) return null;
   const seguimiento = data as SeguimientoPedido;
   return { ...seguimiento, pagoEstado: seguimiento.pagoEstado ?? 'no_aplica' };
+}
+
+// "Ya transferí": avisa al local para que revise su cuenta.
+export async function avisarTransferencia(id: string, codigo: string): Promise<void> {
+  asegurarConfiguracion();
+  const { error } = await supabase.rpc('avisar_transferencia', { p_id: id, p_codigo: codigo });
+  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +117,13 @@ export async function getPedidosEntre(desde: Date, hasta: Date): Promise<Pedido[
 export async function cambiarEstadoPedido(id: string, estado: EstadoPedido): Promise<void> {
   asegurarConfiguracion();
   const { error } = await supabase.from('pedidos').update({ estado }).eq('id', id);
+  if (error) throw error;
+}
+
+// El local revisó su cuenta: llegó la transferencia o todavía no.
+export async function responderTransferencia(id: string, transferencia: 'confirmada' | 'no_llego'): Promise<void> {
+  asegurarConfiguracion();
+  const { error } = await supabase.from('pedidos').update({ transferencia }).eq('id', id);
   if (error) throw error;
 }
 

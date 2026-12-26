@@ -17,7 +17,7 @@ import { TerminosModal } from '../../components/TerminosModal';
 import { useLocal } from '../../hooks/useLocal';
 import { abrirPagoMercadoPago } from '../../hooks/usePagoMercadoPago';
 import { selectSubtotal, useCarritoStore } from '../../stores/useCarritoStore';
-import { usePedidosStore } from '../../stores/usePedidosStore';
+import { usePedidosStore, type DireccionGuardada } from '../../stores/usePedidosStore';
 
 const METODOS_PAGO: { id: MetodoPago; titulo: string; detalle: string; conRecargo: boolean; icono: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'billetera_virtual_alias', titulo: 'Transferencia', detalle: 'Alias o CVU', conRecargo: false, icono: 'swap-horizontal-outline' },
@@ -71,7 +71,6 @@ export default function Checkout() {
   const consultaEnCurso = useRef('');
   const [pago, setPago] = useState<MetodoPago | null>(null);
   const [observaciones, setObservaciones] = useState('');
-  const [terminos, setTerminos] = useState(false);
   const [verTerminos, setVerTerminos] = useState(false);
   const [intentoEnviar, setIntentoEnviar] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -90,6 +89,21 @@ export default function Checkout() {
     if (cambios.localidad !== undefined) setLocalidad(p.localidad);
     if (cambios.sinNumero !== undefined) setSinNumero(p.sinNumero);
     cambiarDireccion(unirDireccion(p.calle, p.sinNumero ? '' : p.altura, p.localidad));
+  };
+
+  // Dirección de un pedido anterior: se completa sola y calcula el envío.
+  const usarGuardada = (d: DireccionGuardada) => {
+    setMapa(null);
+    setOtraLocalidad(false);
+    cambiarPartes({ calle: d.calle, altura: d.altura, localidad: d.localidad, sinNumero: d.sinNumero });
+    setDetalleDireccion(d.detalle);
+    setPinElegido(d.pin);
+    void calcularEnvio(d.pin, unirDireccion(d.calle, d.sinNumero ? '' : d.altura, d.localidad));
+  };
+
+  const elegirDelivery = () => {
+    setEntrega('delivery');
+    if (!direccion && datosGuardados.direcciones[0]) usarGuardada(datosGuardados.direcciones[0]);
   };
 
   // Si escribió "Adolfo Alsina 3048" en la calle, la altura pasa a su campo.
@@ -112,8 +126,8 @@ export default function Checkout() {
 
   // Busca la dirección (o mide desde el pin, si marcó uno) y trae la
   // distancia y el costo.
-  const calcularEnvio = async (pin: Punto | null = pinElegido) => {
-    const buscada = direccion.trim();
+  const calcularEnvio = async (pin: Punto | null = pinElegido, texto = direccion) => {
+    const buscada = texto.trim();
     const consulta = `${buscada}|${pin ? `${pin.lat},${pin.lng}` : ''}`;
     if (!buscada || consultaEnCurso.current === consulta) return;
     consultaEnCurso.current = consulta;
@@ -244,9 +258,8 @@ export default function Checkout() {
     if (entrega === 'delivery' && datosCompletos && faltaPin) f.push('marcar tu casa en el mapa');
     else if (entrega === 'delivery' && datosCompletos && !cotizacion) f.push('calcular el envío');
     if (!pago) f.push('el método de pago');
-    if (!terminos) f.push('aceptar los términos');
     return f;
-  }, [nombre, celular, entrega, otraLocalidad, calleValida, altura, sinNumero, localidad, datosCompletos, faltaPin, cotizacion, pago, terminos]);
+  }, [nombre, celular, entrega, otraLocalidad, calleValida, altura, sinNumero, localidad, datosCompletos, faltaPin, cotizacion, pago]);
 
   if (items.length === 0) {
     return (
@@ -272,7 +285,7 @@ export default function Checkout() {
         detalleDireccion: entrega === 'delivery' ? detalleDireccion.trim() || undefined : undefined,
         metodoPago: pago,
         observaciones: observaciones.trim() || undefined,
-        terminosAceptados: terminos,
+        terminosAceptados: true, // lo dice el texto al lado del botón
         items: items.map((i) => ({
           productoId: i.productoId,
           cantidad: i.cantidad,
@@ -285,7 +298,18 @@ export default function Checkout() {
         numero: creado.numero,
         codigo: creado.codigoSeguimiento,
         creadoEn: new Date().toISOString(),
+        imagen: items[0].imagen,
       });
+      if (entrega === 'delivery') {
+        datosGuardados.guardarDireccion({
+          calle: limpiarCalle(calle),
+          altura,
+          sinNumero,
+          localidad,
+          detalle: detalleDireccion.trim(),
+          pin: pinElegido,
+        });
+      }
       vaciar();
       if (!conMercadoPago) {
         router.replace({ pathname: '/pedido/[id]', params: { id: creado.id, c: creado.codigoSeguimiento } });
@@ -345,7 +369,7 @@ export default function Checkout() {
               />
               <Opcion
                 seleccionada={entrega === 'delivery'}
-                onPress={() => setEntrega('delivery')}
+                onPress={elegirDelivery}
                 icono="bicycle-outline"
                 titulo="Delivery"
                 detalle={sinDelivery ? 'No hay delivery por ahora' : config ? `Hasta ${kmTexto(config.envioKmMaximo)} km` : 'Según la distancia'}
@@ -360,6 +384,44 @@ export default function Checkout() {
               </View>
             ) : (
               <>
+                {datosGuardados.direcciones.length > 0 ? (
+                  <View style={styles.campo}>
+                    <Text style={styles.etiqueta}>Tus direcciones</Text>
+                    {datosGuardados.direcciones.map((d) => {
+                      const texto = unirDireccion(d.calle, d.sinNumero ? '' : d.altura, d.localidad);
+                      const elegida = texto === direccion;
+                      return (
+                        <View key={texto} style={[styles.guardada, elegida && styles.opcionSeleccionada]}>
+                          <Pressable
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: elegida }}
+                            onPress={() => usarGuardada(d)}
+                            style={styles.guardadaElegir}
+                          >
+                            <Ionicons
+                              name={elegida ? 'radio-button-on' : 'radio-button-off'}
+                              size={20}
+                              color={elegida ? colors.acento : colors.textSecondary}
+                            />
+                            <Text style={styles.guardadaTexto}>
+                              {texto}
+                              {d.detalle ? ` (${d.detalle})` : ''}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Borrar ${texto}`}
+                            onPress={() => datosGuardados.quitarDireccion(d)}
+                            style={styles.guardadaBorrar}
+                          >
+                            <Ionicons name="trash-outline" size={18} color={colors.textSecondary} />
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                    <Text style={styles.ayuda}>¿Es otra dirección? Escribila acá abajo y queda guardada para la próxima.</Text>
+                  </View>
+                ) : null}
                 <Campo
                   etiqueta="Calle"
                   valor={calle}
@@ -575,12 +637,10 @@ export default function Checkout() {
               ))}
             </View>
             {mostrarError(!pago) ? <Text style={styles.textoError}>Elegí cómo vas a pagar</Text> : null}
-            {pago === 'billetera_virtual_alias' && config?.aliasTransferencia ? (
-              <View style={styles.datosTransferencia}>
-                <Dato etiqueta="Alias" valor={config.aliasTransferencia} />
-                {config.cvu ? <Dato etiqueta="CVU" valor={config.cvu} /> : null}
-                {config.titularCuenta ? <Dato etiqueta="Titular" valor={config.titularCuenta} /> : null}
-                <Text style={styles.ayuda}>Transferí el total y mandanos el comprobante por WhatsApp.</Text>
+            {pago === 'billetera_virtual_alias' ? (
+              <View style={styles.aviso}>
+                <Ionicons name="swap-horizontal-outline" size={18} color={colors.acento} />
+                <Text style={styles.avisoTexto}>Al confirmar te mostramos los datos para transferir.</Text>
               </View>
             ) : null}
             {conMercadoPago ? (
@@ -628,36 +688,19 @@ export default function Checkout() {
             </View>
           </Seccion>
 
-          <View style={styles.terminos}>
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: terminos }}
-              accessibilityLabel="Acepto los términos y condiciones"
-              onPress={() => setTerminos((t) => !t)}
-              hitSlop={8}
-              style={[styles.check, terminos && styles.checkActivo, mostrarError(!terminos) && styles.checkError]}
-            >
-              {terminos ? <Ionicons name="checkmark" size={16} color={colors.sobreAcento} /> : null}
-            </Pressable>
-            <Text style={styles.terminosTexto}>
-              <Text style={styles.terminosTexto} onPress={() => setTerminos((t) => !t)}>
-                Acepto los{' '}
-              </Text>
-              <Text style={styles.terminosEnlace} onPress={() => setVerTerminos(true)} accessibilityRole="link">
-                términos y condiciones
-              </Text>
+          <Text style={styles.terminosTexto}>
+            Al confirmar el pedido aceptás los{' '}
+            <Text style={styles.terminosEnlace} onPress={() => setVerTerminos(true)} accessibilityRole="link">
+              términos y condiciones
             </Text>
-          </View>
+            .
+          </Text>
         </Contenedor>
       </ScrollView>
 
       <TerminosModal
         visible={verTerminos}
         onCerrar={() => setVerTerminos(false)}
-        onAceptar={() => {
-          setTerminos(true);
-          setVerTerminos(false);
-        }}
       />
 
       <View style={[styles.barra, { paddingBottom: insets.bottom + spacing.md }]}>
@@ -782,17 +825,6 @@ function Opcion({
   );
 }
 
-function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return (
-    <View style={styles.dato}>
-      <Text style={styles.datoEtiqueta}>{etiqueta}</Text>
-      <Text style={styles.datoValor} selectable>
-        {valor}
-      </Text>
-    </View>
-  );
-}
-
 function Linea({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
     <View style={styles.lineaItem}>
@@ -856,6 +888,18 @@ const styles = StyleSheet.create({
   opcionTitulo: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
   opcionDetalle: { color: colors.textMuted, fontSize: 12 },
 
+  guardada: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.background,
+  },
+  guardadaElegir: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingVertical: 8 },
+  guardadaTexto: { flex: 1, color: colors.textPrimary, fontSize: 14 },
+  guardadaBorrar: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+
   aviso: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cotizacion: {
     flexDirection: 'row',
@@ -870,18 +914,6 @@ const styles = StyleSheet.create({
   enlace: { color: colors.acento, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
   avisoTexto: { color: colors.textSecondary, fontSize: 14, flex: 1 },
 
-  datosTransferencia: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radii.sm,
-    backgroundColor: acentoAlpha(0.06),
-    borderWidth: 1,
-    borderColor: acentoAlpha(0.2),
-  },
-  dato: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  datoEtiqueta: { color: colors.textSecondary, fontSize: 13 },
-  datoValor: { color: colors.textPrimary, fontSize: 13, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-
   lineaItem: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   itemTexto: { color: colors.textSecondary, fontSize: 14, flex: 1 },
   itemPrecio: { color: colors.textPrimary, fontSize: 14 },
@@ -892,7 +924,6 @@ const styles = StyleSheet.create({
   totalEtiqueta: { color: colors.textPrimary, fontSize: 18, fontWeight: '700' },
   totalValor: { color: colors.acento, fontSize: 22, fontWeight: '700' },
 
-  terminos: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', paddingHorizontal: spacing.xs },
   check: {
     width: 24,
     height: 24,
@@ -903,8 +934,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkActivo: { backgroundColor: colors.acento, borderColor: colors.acento },
-  checkError: { borderColor: colors.danger },
-  terminosTexto: { flex: 1, color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
+  terminosTexto: { paddingHorizontal: spacing.xs, color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   terminosEnlace: { color: colors.acento, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' },
 
   barra: {

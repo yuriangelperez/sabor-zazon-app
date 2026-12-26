@@ -5,6 +5,7 @@ import type { EstadoPedido, ItemPedido, Pedido } from '@sabor/types';
 import { acentoAlpha, Button, calleConAltura, colors, direccionExactaPedido, radii, spacing, Text, ubicacionConAltura, VerEnMapa } from '@sabor/ui';
 import {
   enlaceWhatsApp,
+  faltaConfirmarTransferencia,
   ETIQUETA_PAGO,
   ETIQUETA_PAGO_ESTADO,
   formatPrice,
@@ -46,6 +47,7 @@ function accionPrincipal(pedido: Pedido): Accion | null {
 // desglosada (productos, opciones, observaciones, cliente, pago).
 export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
   const cambiarEstado = usePedidosEnVivoStore((s) => s.cambiarEstado);
+  const responderTransferencia = usePedidosEnVivoStore((s) => s.responderTransferencia);
   const [abierta, setAbierta] = useState(pedido.estado === 'por_aceptar');
   const [confirmarRechazo, setConfirmarRechazo] = useState(false);
   const numeroRepartidor = useRepartidorStore((s) => s.whatsapp);
@@ -66,6 +68,8 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
   const minutos = (Date.now() - new Date(pedido.creadoEn).getTime()) / 60_000;
   const demorado = pedido.estado === 'por_aceptar' && minutos >= DEMORA_ALERTA_MIN;
   const accion = accionPrincipal(pedido);
+  // Con transferencia, primero se confirma el pago y después se acepta.
+  const sinTransferir = faltaConfirmarTransferencia(pedido.estado, pedido.transferencia);
   const esDelivery = pedido.metodoEntrega === 'delivery';
   // Lo que el cliente escribió en "piso, depto, lote o timbre" (va después de " — ").
   const indicaciones = (pedido.direccionEntrega ?? '').split(' — ').slice(1).join(' — ').trim();
@@ -99,13 +103,13 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
   return (
     <View style={[styles.tarjeta, pedido.estado === 'por_aceptar' && styles.tarjetaNueva, demorado && styles.tarjetaDemorada]}>
       <Pressable onPress={alternarAbierta} accessibilityRole="button" accessibilityLabel={`Pedido ${numeroPedido(pedido.numero)}`}>
-        <View style={styles.fila}>
+        <View style={[styles.fila, styles.filaTitulo]}>
           <Text style={styles.numero}>{numeroPedido(pedido.numero)}</Text>
           <View style={[styles.badge, esDelivery ? styles.badgeDelivery : styles.badgeRetiro]}>
             <Ionicons name={esDelivery ? 'bicycle' : 'storefront'} size={12} color={colors.textPrimary} />
             <Text style={styles.badgeTexto}>{esDelivery ? 'Delivery' : 'Retiro'}</Text>
           </View>
-          {pedido.pagoEstado === 'aprobado' ? (
+          {pedido.pagoEstado === 'aprobado' || pedido.transferencia === 'confirmada' ? (
             <View style={[styles.badge, styles.badgePagado]}>
               <Ionicons name="checkmark-circle" size={12} color={colors.textPrimary} />
               <Text style={styles.badgeTexto}>Pagado</Text>
@@ -113,6 +117,12 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
           ) : pedido.pagoEstado === 'reembolsado' ? (
             <View style={[styles.badge, styles.badgeReembolsado]}>
               <Text style={styles.badgeTexto}>Reembolsado</Text>
+            </View>
+          ) : sinTransferir ? (
+            <View style={[styles.badge, styles.badgeTransferencia]}>
+              <Text style={[styles.badgeTexto, { color: colors.acento }]}>
+                {pedido.transferencia === 'avisada' ? 'Revisar pago' : 'Sin pagar'}
+              </Text>
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
@@ -196,7 +206,7 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
               etiqueta="Pago"
               valor={
                 pedido.pagoEstado === 'no_aplica'
-                  ? ETIQUETA_PAGO[pedido.metodoPago]
+                  ? `${ETIQUETA_PAGO[pedido.metodoPago]}${pedido.transferencia === 'confirmada' ? ' · Pagado' : ''}`
                   : `${ETIQUETA_PAGO[pedido.metodoPago]} · ${ETIQUETA_PAGO_ESTADO[pedido.pagoEstado]}`
               }
             />
@@ -249,7 +259,37 @@ export function TarjetaPedido({ pedido }: { pedido: Pedido }) {
         </View>
       ) : null}
 
-      {accion && !confirmarRechazo ? (
+      {sinTransferir && !confirmarRechazo ? (
+        <View style={styles.transferencia}>
+          <View style={styles.fila}>
+            <Ionicons name="swap-horizontal-outline" size={20} color={colors.acento} />
+            <Text style={styles.transferenciaTexto}>
+              {pedido.transferencia === 'avisada'
+                ? `Dice que ya transfirió ${formatPrice(pedido.total)}. Revisá tu cuenta antes de confirmar.`
+                : pedido.transferencia === 'no_llego'
+                  ? 'Le avisamos que el pago todavía no llegó.'
+                  : `Todavía no avisó que transfirió ${formatPrice(pedido.total)}.`}
+            </Text>
+          </View>
+          <View style={styles.fila}>
+            <Button
+              label="Llegó el pago"
+              onPress={() => void responderTransferencia(pedido.id, 'confirmada')}
+              style={[styles.accion, styles.botonTransferencia]}
+            />
+            {pedido.transferencia === 'avisada' ? (
+              <Button
+                label="Todavía no"
+                variante="contorno"
+                onPress={() => void responderTransferencia(pedido.id, 'no_llego')}
+                style={[styles.accion, styles.botonTransferencia]}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {accion && !confirmarRechazo && !sinTransferir ? (
         esAccionDoble && pasoAccion > 0 ? (
           <View style={styles.confirmar}>
             <Text style={styles.confirmarTexto}>{pasoAccion === 1 ? mensajePaso1 : mensajePaso2}</Text>
@@ -338,6 +378,18 @@ const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radii.pill, paddingHorizontal: 8, paddingVertical: 2 },
   badgeDelivery: { backgroundColor: colors.azul },
   badgeRetiro: { backgroundColor: colors.surfaceAlt },
+  filaTitulo: { flexWrap: 'wrap', rowGap: 4 },
+  badgeTransferencia: { borderWidth: 1, borderColor: colors.acento },
+  transferencia: {
+    gap: spacing.sm,
+    padding: spacing.sm + 4,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: acentoAlpha(0.45),
+    backgroundColor: acentoAlpha(0.08),
+  },
+  transferenciaTexto: { flex: 1, color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
+  botonTransferencia: { paddingHorizontal: spacing.sm, minHeight: 44 },
   badgePagado: { backgroundColor: colors.success },
   badgeReembolsado: { backgroundColor: colors.cerrado },
   badgeTexto: { color: colors.textPrimary, fontSize: 11, fontWeight: '600' },

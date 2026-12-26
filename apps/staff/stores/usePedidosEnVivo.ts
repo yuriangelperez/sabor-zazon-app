@@ -3,7 +3,7 @@ import { Platform, Vibration } from 'react-native';
 import { create } from 'zustand';
 import { useAudioPlayer } from 'expo-audio';
 import type { EstadoPedido, Pedido } from '@sabor/types';
-import { cambiarEstadoPedido, getPedidosActivos, mensajeError, suscribirPedidos } from '@sabor/api-client';
+import { cambiarEstadoPedido, getPedidosActivos, mensajeError, responderTransferencia, suscribirPedidos } from '@sabor/api-client';
 
 import { avisarEnEscritorio } from '../services/notificaciones';
 
@@ -21,6 +21,7 @@ interface PedidosEnVivoStore {
   ultimoNuevo: number | null; // número del último pedido que entró (para el aviso)
   cargar: () => Promise<void>;
   cambiarEstado: (id: string, estado: EstadoPedido) => Promise<void>;
+  responderTransferencia: (id: string, respuesta: 'confirmada' | 'no_llego') => Promise<void>;
   descartarAviso: () => void;
 }
 
@@ -52,6 +53,17 @@ export const usePedidosEnVivoStore = create<PedidosEnVivoStore>()((set, get) => 
       await get().cargar();
     } catch (err) {
       set({ pedidos: anteriores, error: mensajeError(err, 'No se pudo actualizar el pedido.') });
+    }
+  },
+
+  responderTransferencia: async (id, respuesta) => {
+    const anteriores = get().pedidos;
+    set({ pedidos: anteriores.map((p) => (p.id === id ? { ...p, transferencia: respuesta } : p)) });
+    try {
+      await responderTransferencia(id, respuesta);
+      await get().cargar();
+    } catch (err) {
+      set({ pedidos: anteriores, error: mensajeError(err, 'No se pudo actualizar el pago.') });
     }
   },
 
