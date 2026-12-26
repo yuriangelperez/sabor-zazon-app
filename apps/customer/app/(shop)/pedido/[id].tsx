@@ -10,7 +10,9 @@ import { ETIQUETA_PAGO, faltaConfirmarTransferencia, faltaPagar, formatPrice, nu
 
 import { Contenedor } from '../../../components/Contenedor';
 import { PagoTransferencia } from '../../../components/PagoTransferencia';
+import { PedirAvisos } from '../../../components/PedirAvisos';
 import { LOCAL, whatsappUrl } from '../../../constants/local';
+import { useEnApp } from '../../../hooks/useEnApp';
 import { useLocal } from '../../../hooks/useLocal';
 import { usePagoMercadoPago } from '../../../hooks/usePagoMercadoPago';
 import { usePedidosStore } from '../../../stores/usePedidosStore';
@@ -30,6 +32,7 @@ export default function SeguimientoPedidoPantalla() {
   const guardado = usePedidosStore((s) => s.pedidos.find((p) => p.id === params.id));
   const quitarPedidos = usePedidosStore((s) => s.quitarPedidos);
   const codigo = params.c ?? guardado?.codigo;
+  const enApp = useEnApp();
   const { config } = useLocal();
   const insets = useSafeAreaInsets();
   const [pedido, setPedido] = useState<SeguimientoPedido | null>(null);
@@ -185,6 +188,8 @@ export default function SeguimientoPedidoPantalla() {
               )}
             </View>
           ) : null}
+
+          {enApp && !cancelado && pedido.estado !== 'entregado' ? <PedirAvisos /> : null}
 
           {!cancelado && !sinPagar && !sinTransferir ? (
             <View style={styles.tarjeta}>

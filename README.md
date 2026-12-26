@@ -109,8 +109,8 @@ Todo vive en un solo dominio, con un único proyecto de Vercel:
 | `https://saborysazon.xyz` | la página y los pedidos (`apps/customer`) |
 | `https://saborysazon.xyz/panel` | el panel del local (`apps/staff`) |
 
-1. Vercel → proyecto → **Settings → General → Root Directory**: vacío (la raíz
-   del repo). El resto lo toma de `vercel.json`, que corre `npm run build:web` y
+1. El proyecto de Vercel es `saborysazon`, con **Root Directory** vacío (la raíz
+   del repo). `sabor-zazon` es la portada anterior (`apps/landing`). El resto lo toma de `vercel.json`, que corre `npm run build:web` y
    arma las dos apps juntas en `dist/`.
 2. **Settings → Environment Variables**: `EXPO_PUBLIC_SUPABASE_URL` y
    `EXPO_PUBLIC_SUPABASE_ANON_KEY` (el `.env` no se sube).
@@ -175,12 +175,12 @@ en la app.
 4. Subir las funciones (desde la raíz del repo):
    ```bash
    npx supabase login
-   npx supabase link --project-ref mpjtxylzmoubywznqdqr
+   npx supabase link --project-ref sotvdadprinmmmhdweyo
    npx supabase functions deploy mp-pago --no-verify-jwt
    npx supabase functions deploy mp-webhook --no-verify-jwt
    ```
 5. (Opcional) Mercado Pago → tu app → **Webhooks** → URL
-   `https://mpjtxylzmoubywznqdqr.supabase.co/functions/v1/mp-webhook`, evento **Pagos**.
+   `https://sotvdadprinmmmhdweyo.supabase.co/functions/v1/mp-webhook`, evento **Pagos**.
    Copiá la clave secreta y guardala en Supabase como `MP_WEBHOOK_SECRET`.
    No es obligatorio: cada pago ya le dice a Mercado Pago a dónde avisar.
 
@@ -188,6 +188,17 @@ en la app.
 [tarjeta de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro/additional-content/your-integrations/test/cards)
 (titular `APRO` = aprobado, `OTHE` = rechazado). Para cobrar de verdad,
 cambiá `MP_ACCESS_TOKEN` por el de producción.
+
+### Avisos a los clientes (app instalada)
+
+Estado del pedido, sellos, promociones y "te extrañamos":
+
+1. SQL Editor → correr `supabase/migrations/0010_avisos_clientes.sql`.
+2. `npx supabase functions deploy avisos --no-verify-jwt`. No lleva secretos: crea
+   sus claves la primera vez que alguien activa los avisos. No borrar la tabla
+   `saborsazon.interno`: con claves nuevas todos tendrían que volver a activarlos.
+
+En iPhone solo llegan con la app agregada a la pantalla de inicio (iOS 16.4 o más).
 
 ### Transferencias
 

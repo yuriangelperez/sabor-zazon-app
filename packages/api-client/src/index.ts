@@ -7,3 +7,4 @@ export * from './imagenesService';
 export * from './notificacionesService';
 export * from './pagosService';
 export * from './cuentaService';
+export * from './avisosService';

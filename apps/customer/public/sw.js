@@ -65,3 +65,33 @@ async function borrarProgramasViejos(cache, nueva) {
       .map((k) => cache.delete(k))
   );
 }
+
+// Avisos del pedido, sellos y promociones (supabase/functions/avisos).
+self.addEventListener('push', (e) => {
+  const { titulo, texto, enlace, tipo } = e.data ? e.data.json() : {};
+  e.waitUntil(
+    self.registration.showNotification(titulo || 'Sabor y Sazón', {
+      body: texto || '',
+      icon: '/iconos/app-192.png',
+      badge: '/iconos/aviso.png',
+      lang: 'es-AR',
+      // El aviso nuevo del mismo pedido reemplaza al anterior y vuelve a sonar.
+      tag: enlace && enlace !== '/' ? enlace : tipo,
+      renotify: true,
+      data: { enlace: enlace || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const destino = new URL(e.notification.data.enlace, self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then(async (ventanas) => {
+      const abierta = ventanas.find((v) => !new URL(v.url).pathname.startsWith('/panel'));
+      if (!abierta) return self.clients.openWindow(destino);
+      await abierta.focus();
+      return abierta.navigate(destino).catch(() => self.clients.openWindow(destino));
+    })
+  );
+});

@@ -13,6 +13,7 @@ import { EstadoLocalBanner } from '../components/EstadoLocalBanner';
 import { ArmaTuArepa } from '../components/inicio/ArmaTuArepa';
 import { Contacto } from '../components/inicio/Contacto';
 import { InicioApp } from '../components/inicio/InicioApp';
+import { LaApp } from '../components/inicio/LaApp';
 import { MenuPorCategoria } from '../components/inicio/MenuPorCategoria';
 import { Portada } from '../components/inicio/Portada';
 import { PedidoEnCursoBanner } from '../components/PedidoEnCursoBanner';
@@ -21,11 +22,12 @@ import { useEnApp } from '../hooks/useEnApp';
 import { useLocal } from '../hooks/useLocal';
 import { useProductos } from '../hooks/useProductos';
 
-type Seccion = 'menu' | 'arma' | 'contacto';
+type Seccion = 'menu' | 'arma' | 'app' | 'contacto';
 
 const SECCIONES: { id: Seccion; label: string; icono: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'menu', label: 'Menú', icono: 'restaurant-outline' },
   { id: 'arma', label: 'Armá el tuyo', icono: 'color-wand-outline' },
+  { id: 'app', label: 'La app', icono: 'phone-portrait-outline' },
   { id: 'contacto', label: 'Contacto', icono: 'call-outline' },
 ];
 
@@ -122,6 +124,12 @@ function Pagina() {
               </Text>
             </View>
           </Contenedor>
+
+          <View onLayout={guardarAltura('app')}>
+            <Contenedor style={{ paddingTop: 64 }}>
+              <LaApp ancho={esAncho} />
+            </Contenedor>
+          </View>
 
           <View onLayout={guardarAltura('contacto')}>
             <Contenedor style={styles.seccion}>

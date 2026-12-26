@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { guardarMisDatos, mensajeError } from '@sabor/api-client';
 import { Button, colors, radii, spacing, Text, TextInput } from '@sabor/ui';
 
+import { AjustesAvisos } from '../../components/AjustesAvisos';
 import { useCuentaStore } from '../../stores/useCuentaStore';
 import { usePedidosStore } from '../../stores/usePedidosStore';
 
@@ -70,6 +71,8 @@ export default function Cuenta() {
           </View>
         )}
       </View>
+
+      <AjustesAvisos />
 
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={styles.subtitulo}>

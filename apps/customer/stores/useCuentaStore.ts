@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { MiCuenta } from '@sabor/types';
 import { cerrarSesion, getMiCuenta, getSesion, onCambioSesion } from '@sabor/api-client';
 
+import { apagarAvisos } from '../services/avisos';
 import { usePedidosStore } from './usePedidosStore';
 
 interface CuentaStore {
@@ -33,6 +34,8 @@ export const useCuentaStore = create<CuentaStore>()((set) => ({
   },
 
   salir: async () => {
+    // Este celular deja de recibir los avisos de la cuenta que sale.
+    await apagarAvisos().catch(() => {});
     await cerrarSesion();
     usePedidosStore.getState().borrarTodo();
     set({ conSesion: false, cuenta: null });
