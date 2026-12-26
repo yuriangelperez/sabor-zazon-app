@@ -9,9 +9,11 @@ import { TERMINOS, TERMINOS_ACTUALIZADOS } from '../constants/terminos';
 export function TerminosModal({
   visible,
   onCerrar,
+  volverA = 'Volver al pedido',
 }: {
   visible: boolean;
   onCerrar: () => void;
+  volverA?: string;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -34,7 +36,7 @@ export function TerminosModal({
             ))}
             <Text style={styles.fecha}>Última actualización: {TERMINOS_ACTUALIZADOS}</Text>
           </ScrollView>
-          <Button label="Volver al pedido" onPress={onCerrar} />
+          <Button label={volverA} onPress={onCerrar} />
         </Pressable>
       </Pressable>
     </Modal>

@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { acentoAlpha, colors, radii, spacing, Text } from '@sabor/ui';
+import { colors, radii, spacing, Text } from '@sabor/ui';
 
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
 import { BotonPedido } from '../components/BotonPedido';
@@ -17,6 +18,7 @@ import { LaApp } from '../components/inicio/LaApp';
 import { MenuPorCategoria } from '../components/inicio/MenuPorCategoria';
 import { Portada } from '../components/inicio/Portada';
 import { PedidoEnCursoBanner } from '../components/PedidoEnCursoBanner';
+import { TerminosModal } from '../components/TerminosModal';
 import { LOCAL } from '../constants/local';
 import { useEnApp } from '../hooks/useEnApp';
 import { useLocal } from '../hooks/useLocal';
@@ -30,6 +32,9 @@ const SECCIONES: { id: Seccion; label: string; icono: keyof typeof Ionicons.glyp
   { id: 'app', label: 'La app', icono: 'phone-portrait-outline' },
   { id: 'contacto', label: 'Contacto', icono: 'call-outline' },
 ];
+
+// Las secciones tienen mucho aire arriba: al ir a una se saltea una parte.
+const AIRE_DE_MAS = 60;
 
 // En la app instalada el inicio es el menú; en el navegador, la página.
 export default function Inicio() {
@@ -46,14 +51,16 @@ function Pagina() {
   const pagina = useRef<ScrollView>(null);
   const alturas = useRef<Partial<Record<Seccion, number>>>({});
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [terminos, setTerminos] = useState(false);
 
   const horario = config ? { apertura: config.horarioApertura, cierre: config.horarioCierre } : LOCAL.horario;
   const esAncho = width > 900;
   const conEnlaces = width >= 1100;
+  const tamanoTitulo = Math.min(34, Math.max(26, width * 0.03));
 
   const irA = (seccion: Seccion) => {
     setMenuAbierto(false);
-    pagina.current?.scrollTo({ y: alturas.current[seccion] ?? 0, animated: true });
+    pagina.current?.scrollTo({ y: (alturas.current[seccion] ?? 0) + (seccion === 'contacto' ? 0 : AIRE_DE_MAS), animated: true });
   };
   const guardarAltura = (seccion: Seccion) => (e: { nativeEvent: { layout: { y: number } } }) => {
     alturas.current[seccion] = e.nativeEvent.layout.y;
@@ -102,19 +109,25 @@ function Pagina() {
           <Portada onVerMenu={() => irA('menu')} />
 
           <View onLayout={guardarAltura('menu')}>
-            <Contenedor style={styles.seccion}>
+            <Contenedor style={styles.menu}>
               <MenuPorCategoria productos={productos} cargando={cargando} error={error} onReintentar={refrescar} />
             </Contenedor>
           </View>
 
           <View onLayout={guardarAltura('arma')} style={productos.length > 0 ? styles.franja : undefined}>
-            <Contenedor style={productos.length > 0 ? styles.seccion : undefined}>
-              <ArmaTuArepa productos={productos} ancho={esAncho} />
+            <Contenedor style={productos.length > 0 ? styles.arma : undefined}>
+              <ArmaTuArepa productos={productos} ancho={esAncho} tamanoTitulo={tamanoTitulo} />
             </Contenedor>
           </View>
 
-          <Contenedor style={{ paddingTop: 64 }}>
-            <View style={styles.directo}>
+          <Contenedor style={{ paddingTop: 72 }}>
+            <LinearGradient
+              colors={['#2b261c', colors.surface]}
+              locations={[0, 0.6]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.directo}
+            >
               <Ionicons name="pricetag-outline" size={32} color={colors.acento} />
               <Text accessibilityRole="header" style={styles.directoTitulo}>
                 ¡Pedí directo y ahorrá un 20%!
@@ -122,26 +135,30 @@ function Pagina() {
               <Text style={styles.directoTexto}>
                 Comprando acá evitás las comisiones de las apps de delivery: pagás un 20% menos que en PedidosYa.
               </Text>
-            </View>
+            </LinearGradient>
           </Contenedor>
 
           <View onLayout={guardarAltura('app')}>
-            <Contenedor style={{ paddingTop: 64 }}>
-              <LaApp ancho={esAncho} />
+            <Contenedor style={styles.arma}>
+              <LaApp ancho={esAncho} tamanoTitulo={tamanoTitulo} />
             </Contenedor>
           </View>
 
-          <View onLayout={guardarAltura('contacto')}>
+          <View onLayout={guardarAltura('contacto')} style={styles.contacto}>
             <Contenedor style={styles.seccion}>
               <Contacto horario={horario} ancho={width > 1000} />
             </Contenedor>
           </View>
 
           <View style={styles.pie}>
-            <Text style={styles.pieTexto}>{LOCAL.eslogan}</Text>
-            <Text style={styles.pieTexto}>
-              © {new Date().getFullYear()} {LOCAL.nombre}
-            </Text>
+            <Contenedor style={styles.pieContenido}>
+              <Image source={require('../assets/images/branding/logo.png')} style={styles.pieLogo} accessibilityLabel={LOCAL.nombre} />
+              <Text style={[styles.pieTexto, { marginRight: 'auto' }]}>{LOCAL.eslogan}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Términos y condiciones" onPress={() => setTerminos(true)} style={styles.pieEnlace}>
+                <Ionicons name="caret-forward" size={12} color={colors.textSecondary} />
+                <Text style={styles.pieTexto}>Términos y condiciones</Text>
+              </Pressable>
+            </Contenedor>
           </View>
         </ScrollView>
 
@@ -156,6 +173,7 @@ function Pagina() {
           </View>
         ) : null}
         <CarritoFlotante />
+        <TerminosModal visible={terminos} onCerrar={() => setTerminos(false)} volverA="Volver" />
       </View>
     </View>
   );
@@ -182,6 +200,9 @@ const styles = StyleSheet.create({
   },
   desplegableItem: { minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pedidoEnCurso: { paddingVertical: spacing.md },
+  menu: { paddingTop: 100, paddingBottom: 72 },
+  arma: { paddingTop: 100, paddingBottom: 80 },
+  contacto: { borderTopWidth: 1, borderTopColor: colors.border },
   seccion: { paddingVertical: 64 },
   franja: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: '#0f0f11' },
   directo: {
@@ -192,7 +213,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    backgroundColor: acentoAlpha(0.06),
   },
   directoTitulo: { color: colors.textPrimary, fontSize: 27, lineHeight: 36, fontWeight: '700', textAlign: 'center' },
   directoTexto: { color: colors.textSecondary, fontSize: 16, lineHeight: 25, textAlign: 'center', maxWidth: 560 },
@@ -200,10 +220,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: 22,
-    paddingBottom: 100,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    gap: 4,
+    paddingBottom: 90,
   },
+  pieContenido: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 28, rowGap: 12 },
+  pieLogo: { width: 48, height: 48, borderRadius: 24 },
+  pieEnlace: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   pieTexto: { color: colors.textSecondary, fontSize: 14 },
 });

@@ -23,7 +23,8 @@ export function QuantityStepper({
 }: QuantityStepperProps) {
   const puedeRestar = !disabled && value > min;
   const puedeSumar = !disabled && value < max;
-  const dim = size === 'sm' ? 28 : 36;
+  // En las tarjetas va más angosto para que entre al lado de "Agregar".
+  const width = size === 'sm' ? 32 : 44;
 
   return (
     <View style={[styles.container, disabled && styles.disabled]}>
@@ -32,8 +33,7 @@ export function QuantityStepper({
         accessibilityLabel="Restar uno"
         disabled={!puedeRestar}
         onPress={() => onChange(value - 1)}
-        hitSlop={6}
-        style={[styles.boton, { width: dim, height: dim }, !puedeRestar && styles.botonInactivo]}
+        style={[styles.boton, { width, height: 44 }, !puedeRestar && styles.botonInactivo]}
       >
         <Text style={styles.signo}>−</Text>
       </Pressable>
@@ -43,8 +43,7 @@ export function QuantityStepper({
         accessibilityLabel="Sumar uno"
         disabled={!puedeSumar}
         onPress={() => onChange(value + 1)}
-        hitSlop={6}
-        style={[styles.boton, { width: dim, height: dim }, !puedeSumar && styles.botonInactivo]}
+        style={[styles.boton, { width, height: 44 }, !puedeSumar && styles.botonInactivo]}
       >
         <Text style={styles.signo}>+</Text>
       </Pressable>
@@ -58,14 +57,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surfaceAlt,
     borderRadius: radii.pill,
-    padding: 2,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   disabled: { opacity: 0.5 },
   boton: {
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
   },
   botonInactivo: { opacity: 0.35 },
   signo: { color: colors.acento, fontSize: 18, fontWeight: '700', lineHeight: 20 },
@@ -73,8 +72,8 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
-    minWidth: 28,
+    minWidth: 24,
     textAlign: 'center',
   },
-  valorSm: { fontSize: 14, minWidth: 22 },
+  valorSm: { fontSize: 14, minWidth: 18 },
 });

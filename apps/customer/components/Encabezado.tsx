@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 1240,
     alignSelf: 'center',
-    minHeight: 68,
+    minHeight: 72,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   titulo: { flex: 1, color: colors.textPrimary, fontSize: 19, fontWeight: '700' },
   marca: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   marcaTexto: { color: colors.textPrimary, fontSize: 17, fontWeight: '600' },
-  logo: { width: 48, height: 48, borderRadius: 24 },
+  logo: { width: 52, height: 52, borderRadius: 26 },
   logoChico: { width: 36, height: 36, borderRadius: 18 },
   boton: {
     width: 46,

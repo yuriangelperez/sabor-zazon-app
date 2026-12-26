@@ -191,7 +191,7 @@ function FilaCategoria({ titulo, icono, productos, onVerTodo }: FilaCategoriaPro
           style={styles.seccionLinea}
         />
         <Pressable accessibilityRole="button" accessibilityLabel={`Ver todo en ${titulo}`} onPress={onVerTodo} style={styles.botonBorde}>
-          <Text style={styles.botonBordeTexto}>Ver todo</Text>
+          <Text style={styles.botonBordeTexto}>Ver todas</Text>
         </Pressable>
         {conFlechas ? (
           <>
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   categorias: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: 12 },
   categoria: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   categoriaActiva: { backgroundColor: colors.acento, borderColor: colors.acento },
-  categoriaTexto: { fontSize: 15, fontWeight: '600' },
+  categoriaTexto: { fontSize: 14, fontWeight: '600' },
   seccion: { marginTop: 36 },
   seccionTitulo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   seccionNombre: { color: colors.acento, fontSize: 22, fontWeight: '600' },

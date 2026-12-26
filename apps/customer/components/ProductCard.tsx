@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: 6,
   },
   boton: {
     flexDirection: 'row',

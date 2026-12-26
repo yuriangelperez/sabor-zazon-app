@@ -1,52 +1,136 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, colors, spacing, Text } from '@sabor/ui';
+import { Button, colors, radii, Text } from '@sabor/ui';
 
-const VENTAJAS: { icono: keyof typeof Ionicons.glyphMap; texto: string }[] = [
-  { icono: 'ribbon-outline', texto: 'Cada pedido suma un sello. Con 8, una arepa gratis.' },
-  { icono: 'notifications-outline', texto: 'Te avisa cuando tu pedido está listo.' },
-  { icono: 'pricetag-outline', texto: 'Las promociones te llegan primero.' },
+import { useInstalacion, type Equipo } from '../../hooks/useInstalacion';
+import { Opcion } from '../Opcion';
+import { SellosDePrueba } from './SellosDePrueba';
+
+const EQUIPOS: { id: Equipo; label: string; icono: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'android', label: 'Android', icono: 'logo-android' },
+  { id: 'iphone', label: 'iPhone', icono: 'logo-apple' },
+  { id: 'compu', label: 'Computadora', icono: 'desktop-outline' },
 ];
 
-// Invitación a instalar la app, en la página web.
-export function LaApp({ ancho }: { ancho: boolean }) {
+const PASOS: Record<Equipo, string[]> = {
+  android: ['Tocá “Descargar la app”.', 'Confirmá con “Instalar”.', 'Abrila desde tu pantalla de inicio y activá los avisos.'],
+  iphone: [
+    'Abrí esta página en Safari y tocá Compartir.',
+    'Elegí “Agregar a inicio”.',
+    'Abrila desde ese ícono y activá los avisos.',
+  ],
+  compu: [
+    'Entrá con Chrome o Edge y tocá “Descargar la app”.',
+    'Confirmá con “Instalar”.',
+    'Queda como un programa más, con su ventana.',
+  ],
+};
+
+// Invitación a instalar la app, en la página web: la tarjeta de sellos para
+// probar y cómo se instala en cada equipo.
+export function LaApp({ ancho, tamanoTitulo }: { ancho: boolean; tamanoTitulo: number }) {
   return (
-    <View style={[styles.seccion, ancho && styles.enFila]}>
-      <View style={[styles.sellos, ancho && { flex: 1 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Image source={require('../../assets/images/dibujos/sello-arepa.png')} style={[styles.sello, styles.selloChico]} />
-        <Image source={require('../../assets/images/dibujos/sello-arepa.png')} style={styles.sello} />
-        <Image source={require('../../assets/images/dibujos/sello-arepa.png')} style={[styles.sello, styles.selloChico]} />
-      </View>
-      <View style={[{ gap: spacing.md }, ancho && { flex: 1 }]}>
-        <Text accessibilityRole="header" style={styles.titulo}>
+    <View>
+      <View style={styles.presentacion}>
+        <Text accessibilityRole="header" style={[styles.titulo, { fontSize: tamanoTitulo, lineHeight: tamanoTitulo * 1.2 }]}>
           Promociones y sellos, en la app
         </Text>
-        {VENTAJAS.map((v) => (
-          <View key={v.texto} style={styles.ventaja}>
-            <Ionicons name={v.icono} size={24} color={colors.acento} />
-            <Text style={styles.texto}>{v.texto}</Text>
-          </View>
-        ))}
-        <Button
-          label="Instalar la app"
-          icono={<Ionicons name="download-outline" size={20} color={colors.sobreAcento} />}
-          onPress={() => router.push('/instalar')}
-          style={styles.boton}
-        />
+        <Text style={styles.bajada}>
+          Para pedir no te hace falta. Pero si la instalás, aprovechás las promociones, juntás sellos y te avisamos cómo va tu
+          pedido.
+        </Text>
+      </View>
+      <View style={[styles.tarjetas, ancho && { flexDirection: 'row' }]}>
+        <View style={[styles.tarjeta, ancho && styles.mitad]}>
+          <SellosDePrueba />
+        </View>
+        <View style={[styles.tarjeta, ancho && styles.mitad]}>
+          <ComoSeInstala />
+        </View>
       </View>
     </View>
   );
 }
 
+function ComoSeInstala() {
+  const { equipo: detectado, puedeInstalar, instalar } = useInstalacion();
+  const [equipo, setEquipo] = useState<Equipo>(detectado);
+
+  return (
+    <>
+      <View>
+        <View style={styles.encabezado}>
+          <Ionicons name="phone-portrait-outline" size={22} color={colors.acento} />
+          <Text accessibilityRole="header" style={styles.subtitulo}>
+            Se instala desde esta página
+          </Text>
+        </View>
+        <Text style={styles.nota}>No pasa por ninguna tienda.</Text>
+      </View>
+      <View style={styles.equipos}>
+        {EQUIPOS.map((e) => (
+          <Opcion
+            key={e.id}
+            etiqueta={e.label}
+            elegida={e.id === equipo}
+            onPress={() => setEquipo(e.id)}
+            icono={(color) => <Ionicons name={e.icono} size={18} color={color} />}
+          />
+        ))}
+      </View>
+      <View style={styles.pasos} accessibilityLiveRegion="polite">
+        {PASOS[equipo].map((paso, i) => (
+          <View key={paso} style={styles.paso}>
+            <View style={styles.numero}>
+              <Text style={styles.numeroTexto}>{i + 1}</Text>
+            </View>
+            <Text style={styles.pasoTexto}>{paso}</Text>
+          </View>
+        ))}
+      </View>
+      {/* Si el navegador no ofrece instalarla, la otra pantalla explica cómo hacerlo a mano. */}
+      <Button
+        label="Descargar la app"
+        icono={<Ionicons name="download-outline" size={20} color={colors.sobreAcento} />}
+        onPress={() => (puedeInstalar ? void instalar() : router.push('/instalar'))}
+        style={styles.boton}
+      />
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  seccion: { gap: spacing.xl },
-  enFila: { flexDirection: 'row', alignItems: 'center', gap: 48 },
-  sellos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  sello: { width: 132, height: 132 },
-  selloChico: { width: 84, height: 84, opacity: 0.55 },
-  titulo: { color: colors.textPrimary, fontSize: 27, lineHeight: 36, fontWeight: '700' },
-  ventaja: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  texto: { flex: 1, color: colors.textSecondary, fontSize: 16, lineHeight: 24 },
-  boton: { alignSelf: 'flex-start', minHeight: 52, marginTop: spacing.sm },
+  presentacion: { maxWidth: 640, gap: 10, marginBottom: 32 },
+  titulo: { color: colors.acento, fontWeight: '700' },
+  bajada: { color: colors.textSecondary, fontSize: 17, lineHeight: 27 },
+  tarjetas: { gap: 16 },
+  mitad: { flex: 1, minWidth: 0 },
+  tarjeta: {
+    gap: 20,
+    padding: 24,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  encabezado: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  subtitulo: { flexShrink: 1, color: colors.textPrimary, fontSize: 19, lineHeight: 24, fontWeight: '700' },
+  nota: { color: colors.textSecondary, fontSize: 15, lineHeight: 24, marginTop: 6 },
+  equipos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pasos: { gap: 14 },
+  paso: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  numero: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: colors.acento,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  numeroTexto: { color: colors.acento, fontSize: 13, lineHeight: 18, fontWeight: '700' },
+  pasoTexto: { flex: 1, color: colors.textPrimary, fontSize: 15, lineHeight: 24 },
+  boton: { alignSelf: 'flex-start', marginTop: 'auto' },
 });
