@@ -32,8 +32,9 @@ const CANALES: { id: Canal; label: string; vacio: string }[] = [
   { id: 'local', label: 'Local', vacio: 'Todavía no hay ventas del local en este período.' },
   { id: 'pedidosya', label: 'PedidosYa', vacio: 'No hay pedidos de PedidosYa cargados de este período.' },
 ];
-const COLOR_LOCAL = COLORES_GRAFICO[0];
-const COLOR_PEYA = COLORES_GRAFICO[1];
+// PedidosYa en rojo, como su marca, y el local en azul.
+const COLOR_LOCAL = COLORES_GRAFICO[1];
+const COLOR_PEYA = '#E5484D';
 
 // Ventas por hora o por día, del local, de PedidosYa o de los dos apilados. Al pasar el mouse o tocar una barra se ve su
 // detalle; "Ver tabla" muestra los mismos números en texto.

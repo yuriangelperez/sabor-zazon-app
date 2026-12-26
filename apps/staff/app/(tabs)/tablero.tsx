@@ -82,7 +82,7 @@ export default function Tablero() {
   const topeVendidos = Math.max(1, ...ahora.masVendidos.map((x) => x.cantidad));
   const indicadores: { nombre: string; valor: string; delta?: string | null; nota?: string; destacado?: boolean; menosEsMejor?: boolean }[] = [
     { nombre: 'Ventas del local', valor: formatPrice(ahora.ventas), delta: compararCon(ahora.ventas, antes.ventas), destacado: true },
-    { nombre: 'Envíos', valor: formatPrice(ahora.envios), nota: ahora.conEnvio ? `En ${enPedidos(ahora.conEnvio)}, aparte de las ventas` : 'Nadie pagó envío' },
+    { nombre: 'Envíos para el delivery', valor: formatPrice(ahora.envios), nota: ahora.conEnvio ? `Para pagarle por ${enPedidos(ahora.conEnvio)}` : 'No hubo envíos' },
     { nombre: 'Propinas', valor: formatPrice(ahora.propinas), nota: ahora.conPropina ? `En ${enPedidos(ahora.conPropina)}, aparte de las ventas` : 'Nadie dejó propina' },
     { nombre: 'Pedidos', valor: String(ahora.pedidos), delta: compararCon(ahora.pedidos, antes.pedidos) },
     { nombre: 'Promedio por pedido', valor: formatPrice(ticket(ahora)), delta: compararCon(ticket(ahora), ticket(antes)) },

@@ -280,7 +280,7 @@ export default function Resumen() {
               <Metrica titulo={etiquetaVenta} valor={formatPrice(stats.ventas)} destacada />
               <Metrica titulo="Pedidos" valor={String(stats.cantidad)} />
               <Metrica titulo="Ticket promedio" valor={formatPrice(stats.ticket)} />
-              <Metrica titulo="Envíos" valor={formatPrice(stats.envios)} />
+              <Metrica titulo="Envíos para el delivery" valor={formatPrice(stats.envios)} />
               <Metrica titulo="Propinas" valor={formatPrice(stats.propinas)} />
               <Metrica titulo="Entregados" valor={String(stats.entregados)} />
               <Metrica titulo="Delivery / Retiro" valor={`${stats.delivery} / ${stats.retiro}`} />
