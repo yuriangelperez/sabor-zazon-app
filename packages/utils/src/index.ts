@@ -9,6 +9,7 @@ export * from './categorias';
 export * from './telefono';
 export * from './cupones';
 export * from './rellenos';
+export * from './stock';
 export * from './empanadas';
 export * from './pedidosya';
 export * from './costos';

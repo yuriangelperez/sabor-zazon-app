@@ -23,6 +23,13 @@ export interface Rendimiento {
   valor: number;
 }
 
+// Lo que queda para vender, sin lo de los pedidos por aceptar. Un relleno que
+// no figura no tiene límite.
+export interface StockLocal {
+  rellenos: { id: string; nombre: string; unidad: UnidadRelleno; cantidad: number }[];
+  rendimientos: Rendimiento[];
+}
+
 export interface MovimientoRelleno {
   id: number;
   rellenoId: string;

@@ -4,9 +4,13 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { Producto } from '@sabor/types';
 import { colors, fuenteImagen, QuantityStepper, radii, spacing, Text } from '@sabor/ui';
-import { formatPrice, opcionesPorDefecto, precioConDescuento } from '@sabor/utils';
+import { comoItem, cuantosMas, formatPrice, opcionesPorDefecto, precioConDescuento } from '@sabor/utils';
 
 import { useCarritoStore } from '../stores/useCarritoStore';
+import { useStockStore } from '../stores/useStockStore';
+
+// Desde acá se avisa cuántos quedan.
+const QUEDAN_POCOS = 5;
 
 interface ProductCardProps {
   producto: Producto;
@@ -16,7 +20,9 @@ interface ProductCardProps {
 // Los combos no se agregan desde acá: llevan al detalle para elegir (RF-04).
 export function ProductCard({ producto }: ProductCardProps) {
   const agregarItem = useCarritoStore((s) => s.agregarItem);
-  const [cantidad, setCantidad] = useState(1);
+  const enCarrito = useCarritoStore((s) => s.items);
+  const stock = useStockStore((s) => s.stock);
+  const [elegida, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState(false);
 
   useEffect(() => {
@@ -25,7 +31,12 @@ export function ProductCard({ producto }: ProductCardProps) {
     return () => clearTimeout(t);
   }, [agregado]);
 
-  const disponible = !producto.agotado;
+  // De un combo, lo que lleva siempre; el resto depende de lo que se elija.
+  const item = comoItem(producto, opcionesPorDefecto(producto));
+  const quedan = cuantosMas(item, enCarrito, stock);
+  const agotado = producto.agotado || cuantosMas(item, [], stock) === 0;
+  const disponible = !agotado && quedan > 0;
+  const cantidad = Math.max(1, Math.min(elegida, quedan));
   const precioFinal = precioConDescuento(producto);
   const tieneDescuento = (producto.descuentoPorcentaje ?? 0) > 0;
 
@@ -45,7 +56,7 @@ export function ProductCard({ producto }: ProductCardProps) {
     <Pressable
       accessibilityLabel={`Ver ${producto.nombre}`}
       onPress={verDetalle}
-      style={[styles.card, !disponible && styles.cardAgotada]}
+      style={[styles.card, agotado && styles.cardAgotada]}
     >
       <Image source={fuenteImagen(producto.imagen)} style={styles.imagen} />
 
@@ -60,11 +71,14 @@ export function ProductCard({ producto }: ProductCardProps) {
         <View style={styles.precios}>
           <Text style={styles.precio}>{formatPrice(precioFinal)}</Text>
           {tieneDescuento ? <Text style={styles.precioOriginal}>{formatPrice(producto.precio)}</Text> : null}
+          {disponible && quedan <= QUEDAN_POCOS ? (
+            <Text style={styles.quedan}>{quedan === 1 ? 'Queda 1' : `Quedan ${quedan}`}</Text>
+          ) : null}
         </View>
 
         <View style={styles.acciones}>
-          {!producto.esCombo ? (
-            <QuantityStepper value={cantidad} onChange={setCantidad} min={1} size="sm" disabled={!disponible} />
+          {!producto.esCombo && (disponible || agotado) ? (
+            <QuantityStepper value={cantidad} onChange={setCantidad} min={1} max={quedan} size="sm" disabled={!disponible} />
           ) : null}
           <Pressable
             accessibilityRole="button"
@@ -76,7 +90,7 @@ export function ProductCard({ producto }: ProductCardProps) {
             {producto.esCombo && disponible ? <Ionicons name="fast-food-outline" size={18} color={colors.sobreAcento} /> : null}
             {agregado ? <Ionicons name="checkmark" size={16} color={colors.sobreAcento} /> : null}
             <Text style={styles.botonTexto}>
-              {!disponible ? 'Agotado' : agregado ? 'Agregado' : producto.esCombo ? 'Armar combo' : 'Agregar'}
+              {agotado ? 'Agotado' : agregado ? 'Agregado' : !disponible ? 'No queda más' : producto.esCombo ? 'Armar combo' : 'Agregar'}
             </Text>
           </Pressable>
         </View>
@@ -110,6 +124,7 @@ const styles = StyleSheet.create({
   precios: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   precio: { color: colors.acento, fontSize: 17, fontWeight: '700' },
   precioOriginal: { color: colors.textMuted, fontSize: 13, textDecorationLine: 'line-through' },
+  quedan: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   acciones: {
     flexDirection: 'row',
     alignItems: 'center',

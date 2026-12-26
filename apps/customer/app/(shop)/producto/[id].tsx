@@ -17,11 +17,12 @@ import {
   Text,
   typography,
 } from '@sabor/ui';
-import { cantidadElegidaEnGrupo, formatPrice, grupoCompleto, nombreVisibleGrupo, opcionesPorDefecto, opcionesValidas, precioConDescuento, precioUnitario, RELLENOS } from '@sabor/utils';
+import { cantidadElegidaEnGrupo, comoItem, cuantosMas, formatPrice, grupoCompleto, nombreVisibleGrupo, opcionesPorDefecto, opcionesValidas, precioConDescuento, precioUnitario, RELLENOS } from '@sabor/utils';
 
 import { Contenedor } from '../../../components/Contenedor';
 import { useProducto } from '../../../hooks/useProducto';
 import { useCarritoStore } from '../../../stores/useCarritoStore';
+import { useStockStore } from '../../../stores/useStockStore';
 
 const ANCHO_DETALLE = 720;
 
@@ -34,7 +35,9 @@ export default function DetalleProducto() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [opciones, setOpciones] = useState<OpcionElegida[]>([]);
-  const [cantidad, setCantidad] = useState(1);
+  const [elegida, setCantidad] = useState(1);
+  const enCarrito = useCarritoStore((s) => s.items);
+  const stock = useStockStore((s) => s.stock);
 
   useEffect(() => {
     if (producto) setOpciones(opcionesPorDefecto(producto));
@@ -53,7 +56,21 @@ export default function DetalleProducto() {
     );
   }
 
-  const grupos = producto.gruposOpciones ?? [];
+  const quedan = cuantosMas(comoItem(producto, opciones), enCarrito, stock);
+  const cantidad = Math.max(1, Math.min(elegida, quedan));
+  // Una opción sin relleno para sumarla a lo ya elegido queda como agotada.
+  const entra = (grupo: GrupoOpciones, o: OpcionGrupo) => {
+    const nueva = { grupoId: grupo.id, grupoNombre: '', opcionId: o.id, nombre: o.nombre, cantidad: 1, precioAdicional: 0 };
+    const resto = grupo.tipo === 'unica' ? opciones.filter((e) => e.grupoId !== grupo.id) : opciones;
+    return cuantosMas(comoItem(producto, [...resto, nueva]), enCarrito, stock) > 0;
+  };
+  const grupos = (producto.gruposOpciones ?? []).map((g) => ({
+    ...g,
+    opciones: g.opciones.map((o) => ({ ...o, agotado: o.agotado || !entra(g, o) })),
+  }));
+  const agotado = producto.agotado || quedan === 0 || grupos.some((g) => g.tipo === 'unica' && g.opciones.every((o) => o.agotado));
+  // Se terminó por lo que ya está en el carrito, no porque el local no tenga.
+  const yaTiene = enCarrito.length > 0 && !producto.agotado && cuantosMas(comoItem(producto, opciones), [], stock) > 0;
   const valido = opcionesValidas(producto, opciones);
   const total = precioUnitario(producto, opciones) * cantidad;
   const pendiente = grupos.find((g) => !grupoCompleto(g, opciones));
@@ -163,15 +180,17 @@ export default function DetalleProducto() {
 
       <View style={[styles.barra, { paddingBottom: insets.bottom + spacing.md }]}>
         <Contenedor style={styles.barraContenido}>
-          {pendiente ? (
+          {agotado && yaTiene ? (
+            <Text style={styles.aviso}>No queda más para sumar a lo que ya tenés en el carrito.</Text>
+          ) : pendiente ? (
             <Text style={styles.aviso}>Falta completar: {descripcionPendiente(pendiente, opciones)}</Text>
           ) : null}
           <View style={styles.barraFila}>
-            <QuantityStepper value={cantidad} onChange={setCantidad} min={1} disabled={producto.agotado} />
+            <QuantityStepper value={cantidad} onChange={setCantidad} min={1} max={quedan} disabled={agotado} />
             <Button
-              label={producto.agotado ? 'Agotado' : `Agregar · ${formatPrice(total)}`}
+              label={agotado ? (yaTiene ? 'No queda más' : 'Agotado') : `Agregar · ${formatPrice(total)}`}
               onPress={onAgregar}
-              disabled={!valido || producto.agotado}
+              disabled={!valido || agotado}
               style={styles.botonAgregar}
             />
           </View>
@@ -348,7 +367,7 @@ function TarjetaGrupo({
             <View key={o.id} style={styles.opcion}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.opcionNombre, o.agotado && styles.opcionAgotada]}>{o.nombre}</Text>
-                {o.agotado ? (
+                {o.agotado && actual === 0 ? (
                   <Text style={styles.opcionExtra}>Agotado</Text>
                 ) : o.precioAdicional > 0 ? (
                   <Text style={styles.opcionExtra}>+{formatPrice(o.precioAdicional)} c/u</Text>
@@ -357,9 +376,9 @@ function TarjetaGrupo({
               <QuantityStepper
                 value={actual}
                 onChange={(n) => onCambiarCantidad(grupo, o, n)}
-                max={actual + restantes}
+                max={o.agotado ? actual : actual + restantes}
                 size="sm"
-                disabled={o.agotado}
+                disabled={o.agotado && actual === 0}
               />
             </View>
           );

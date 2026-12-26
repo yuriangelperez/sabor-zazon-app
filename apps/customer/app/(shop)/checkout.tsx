@@ -19,10 +19,11 @@ import {
   Text,
   TextInput,
 } from '@sabor/ui';
-import { evaluarCupon, formatPrice, TITULO_CUPON } from '@sabor/utils';
+import { evaluarCupon, faltaStock, formatPrice, TITULO_CUPON } from '@sabor/utils';
 
 import { Contenedor } from '../../components/Contenedor';
 import { EstadoLocalBanner } from '../../components/EstadoLocalBanner';
+import { FaltaStock } from '../../components/FaltaStock';
 import { MapaUbicacion } from '../../components/mapa/MapaUbicacion';
 import { VistaPreviaDireccion } from '../../components/mapa/VistaPreviaDireccion';
 import { LOCAL } from '../../constants/local';
@@ -32,6 +33,7 @@ import { abrirPagoMercadoPago } from '../../hooks/usePagoMercadoPago';
 import { selectSubtotal, useCarritoStore } from '../../stores/useCarritoStore';
 import { useCuentaStore } from '../../stores/useCuentaStore';
 import { usePedidosStore, type DireccionGuardada } from '../../stores/usePedidosStore';
+import { useStockStore } from '../../stores/useStockStore';
 
 const METODOS_PAGO: { id: MetodoPago; titulo: string; detalle: string; conRecargo: boolean; icono: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'billetera_virtual_alias', titulo: 'Transferencia', detalle: 'Alias o CVU', conRecargo: false, icono: 'swap-horizontal-outline' },
@@ -94,6 +96,9 @@ export default function Checkout() {
   const [intentoEnviar, setIntentoEnviar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const stock = useStockStore((s) => s.stock);
+  const cargarStock = useStockStore((s) => s.cargar);
+  const faltan = faltaStock(items, stock);
 
   // Recepción puede apagar el delivery: solo se puede retirar en el local.
   const sinDelivery = config != null && !config.deliveryActivo;
@@ -338,6 +343,7 @@ export default function Checkout() {
         });
       }
       vaciar();
+      void cargarStock();
       if (cuenta) void useCuentaStore.getState().cargar().catch(() => {});
       if (!conMercadoPago) {
         router.replace({ pathname: '/pedido/[id]', params: { id: creado.id, c: creado.codigoSeguimiento } });
@@ -355,6 +361,7 @@ export default function Checkout() {
       }
     } catch (err) {
       setError(mensajeError(err, 'No pudimos enviar tu pedido. Probá de nuevo.'));
+      void cargarStock(); // puede ser que alguien se llevó lo último
     } finally {
       setEnviando(false);
     }
@@ -780,7 +787,7 @@ export default function Checkout() {
 
       <View style={[styles.barra, { paddingBottom: insets.bottom + spacing.md }]}>
         <Contenedor style={styles.barraContenido}>
-          {error ? <Text style={styles.errorEnvio}>{error}</Text> : null}
+          {faltan.length ? <FaltaStock faltan={faltan} /> : error ? <Text style={styles.errorEnvio}>{error}</Text> : null}
           {intentoEnviar && faltantes.length > 0 ? (
             <Text style={styles.faltantes}>Falta: {faltantes.join(', ')}.</Text>
           ) : null}
@@ -797,7 +804,7 @@ export default function Checkout() {
                     : `Confirmar pedido · ${formatPrice(total)}`
             }
             onPress={confirmar}
-            disabled={enviando || !abierto}
+            disabled={enviando || !abierto || faltan.length > 0}
             icono={enviando ? <ActivityIndicator color={colors.sobreAcento} /> : undefined}
           />
         </Contenedor>

@@ -63,8 +63,8 @@ export function quedaPoco(r: RellenoLocal): boolean {
 
 /** Lo que va a descontar un pedido al aceptarlo: { 'carne-mechada': 1.5, … }. */
 export function usoDelPedido(
-  items: ItemPedido[],
-  rellenos: RellenoLocal[],
+  items: Pick<ItemPedido, 'productoId' | 'nombre' | 'cantidad' | 'opciones' | 'acompañamientos'>[],
+  rellenos: Pick<RellenoLocal, 'id' | 'unidad'>[],
   rendimientos: Rendimiento[]
 ): Record<string, number> {
   const uso: Record<string, number> = {};

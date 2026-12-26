@@ -1,4 +1,4 @@
-import type { GrupoOpciones, Ingrediente, Producto } from '@sabor/types';
+import type { GrupoOpciones, Ingrediente, Producto, StockLocal } from '@sabor/types';
 
 import { gruposARow, productoARow, productoDesdeRow, type ProductoRow } from './mapeos';
 import { asegurarConfiguracion, ESQUEMA, supabase, supabaseConfigurado } from './supabaseClient';
@@ -76,6 +76,14 @@ export async function getIngredientes(): Promise<Ingrediente[]> {
   const { data, error } = await supabase.from('ingredientes').select('id, nombre, agotado').order('nombre');
   if (error) throw error;
   return data as Ingrediente[];
+}
+
+// Lo que queda de cada relleno, para que el carrito no se pase.
+export async function getStock(): Promise<StockLocal> {
+  asegurarConfiguracion();
+  const { data, error } = await supabase.rpc('ver_stock');
+  if (error) throw error;
+  return data as StockLocal;
 }
 
 export async function marcarIngredienteAgotado(id: string, agotado: boolean): Promise<void> {

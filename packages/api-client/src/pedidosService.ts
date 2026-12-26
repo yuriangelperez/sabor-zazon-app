@@ -18,7 +18,7 @@ const COLUMNAS_PEDIDO = `
 // RF-06: crea el pedido. La base de datos recalcula precios y valida todo.
 export async function crearPedido(pedido: NuevoPedido): Promise<PedidoCreado> {
   asegurarConfiguracion();
-  const { data, error } = await supabase.rpc('crear_pedido', { p: pedido });
+  const { data, error } = await supabase.rpc('crear_pedido', { p: { ...pedido, limitarStock: true } });
   if (error) throw error;
   return data as PedidoCreado;
 }

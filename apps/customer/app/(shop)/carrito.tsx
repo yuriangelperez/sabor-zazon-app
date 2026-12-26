@@ -1,21 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { ItemCarrito, OpcionElegida } from '@sabor/types';
 import { Button, colors, fuenteImagen, QuantityStepper, radii, Recargar, spacing, Text, typography } from '@sabor/ui';
-import { formatPrice } from '@sabor/utils';
+import { cuantosMas, faltaStock, formatPrice, MAXIMO_POR_PRODUCTO } from '@sabor/utils';
 
 import { ANCHO_MAXIMO, Contenedor } from '../../components/Contenedor';
+import { FaltaStock } from '../../components/FaltaStock';
 import { InvitarApp } from '../../components/InvitarApp';
 import { selectSubtotal, useCarritoStore } from '../../stores/useCarritoStore';
+import { useStockStore } from '../../stores/useStockStore';
 
 // RF-05: gestión del carrito.
 export default function Carrito() {
   const items = useCarritoStore((s) => s.items);
   const subtotal = useCarritoStore(selectSubtotal);
   const insets = useSafeAreaInsets();
+  const stock = useStockStore((s) => s.stock);
+  const cargarStock = useStockStore((s) => s.cargar);
+  const faltan = faltaStock(items, stock);
+
+  useEffect(() => {
+    void cargarStock();
+  }, [cargarStock]);
 
   if (items.length === 0) {
     return (
@@ -54,7 +63,8 @@ export default function Carrito() {
             <Text style={styles.totalValor}>{formatPrice(subtotal)}</Text>
           </View>
           <Text style={styles.totalNota}>El envío se calcula en el siguiente paso.</Text>
-          <Button label="Continuar" onPress={() => router.push('/checkout')} />
+          <FaltaStock faltan={faltan} />
+          <Button label="Continuar" onPress={() => router.push('/checkout')} disabled={faltan.length > 0} />
         </Contenedor>
       </View>
     </View>
@@ -64,6 +74,8 @@ export default function Carrito() {
 function FilaCarrito({ item }: { item: ItemCarrito }) {
   const cambiarCantidad = useCarritoStore((s) => s.cambiarCantidad);
   const eliminarItem = useCarritoStore((s) => s.eliminarItem);
+  const stock = useStockStore((s) => s.stock);
+  const quedan = cuantosMas(item, useCarritoStore((s) => s.items), stock);
   const [abierto, setAbierto] = useState(false);
   const tieneDetalle = item.opcionesElegidas.length > 0 || (item.acompañamientos?.length ?? 0) > 0;
 
@@ -97,8 +109,15 @@ function FilaCarrito({ item }: { item: ItemCarrito }) {
         >
           <Ionicons name="trash-outline" size={20} color={colors.rojo} />
         </Pressable>
-        <QuantityStepper value={item.cantidad} onChange={(n) => cambiarCantidad(item.key, n)} min={1} size="sm" />
+        <QuantityStepper
+          value={item.cantidad}
+          onChange={(n) => cambiarCantidad(item.key, n)}
+          min={1}
+          max={Math.min(item.cantidad + quedan, MAXIMO_POR_PRODUCTO)}
+          size="sm"
+        />
       </View>
+      {quedan === 0 ? <Text style={styles.tope}>No queda más para sumar.</Text> : null}
 
       {abierto ? (
         <View style={styles.detalle}>
@@ -155,6 +174,7 @@ const styles = StyleSheet.create({
   itemUnitario: { color: colors.textMuted, fontSize: 13 },
   itemTotal: { color: colors.acento, fontSize: 17, fontWeight: '800' },
   itemAcciones: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  tope: { color: colors.textSecondary, fontSize: 13, textAlign: 'right' },
   detalleToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   enlace: { color: colors.acento, fontWeight: '700' },
   detalle: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm, gap: 6 },

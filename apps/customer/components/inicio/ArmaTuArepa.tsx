@@ -3,11 +3,12 @@ import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ImagenProducto, Producto, Relleno } from '@sabor/types';
 import { Button, colors, fuenteImagen, radii, spacing, Text } from '@sabor/ui';
-import { formatPrice, opcionesPorDefecto, precioConDescuento } from '@sabor/utils';
+import { comoItem, cuantosMas, formatPrice, opcionesPorDefecto, precioConDescuento } from '@sabor/utils';
 
 import { USAR_DRIVER_NATIVO } from '../../constants/animacion';
 import { useMovimientoReducido } from '../../hooks/useMovimientoReducido';
 import { useCarritoStore } from '../../stores/useCarritoStore';
+import { useStockStore } from '../../stores/useStockStore';
 import { IconoComida, type NombreIconoComida } from '../IconoComida';
 import { Opcion } from '../Opcion';
 
@@ -34,6 +35,8 @@ function acompanado(p: Producto): string {
 // que existen como producto, así el precio y el stock son siempre los reales.
 export function ArmaTuArepa({ productos, ancho, tamanoTitulo }: { productos: Producto[]; ancho: boolean; tamanoTitulo: number }) {
   const agregarItem = useCarritoStore((s) => s.agregarItem);
+  const enCarrito = useCarritoStore((s) => s.items);
+  const stock = useStockStore((s) => s.stock);
   const [pieza, setPieza] = useState<Pieza>('arepa');
   const [principal, setPrincipal] = useState<Relleno>('carne');
   const [productoId, setProductoId] = useState<string | null>(null);
@@ -66,6 +69,8 @@ export function ArmaTuArepa({ productos, ancho, tamanoTitulo }: { productos: Pro
   }, [agregado]);
 
   if (!producto) return null;
+
+  const quedan = cuantosMas(comoItem(producto, []), enCarrito, stock);
 
   const elegirPieza = (nueva: Pieza) => {
     setPieza(nueva);
@@ -139,8 +144,9 @@ export function ArmaTuArepa({ productos, ancho, tamanoTitulo }: { productos: Pro
           <Text style={styles.precio}>{formatPrice(precioConDescuento(producto) + (coccionActual?.precioAdicional ?? 0))}</Text>
         </View>
         <Button
-          label={agregado ? 'Agregada' : 'Agregar a mi pedido'}
+          label={agregado ? 'Agregada' : quedan === 0 ? 'No queda más' : 'Agregar a mi pedido'}
           onPress={agregar}
+          disabled={quedan === 0}
           icono={<Ionicons name={agregado ? 'checkmark' : 'bag-handle-outline'} size={20} color={colors.sobreAcento} />}
         />
       </View>

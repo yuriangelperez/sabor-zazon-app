@@ -8,6 +8,7 @@ import { BarraApp, RUTAS_CON_BARRA } from '../components/BarraApp';
 import { BotonMisPedidos } from '../components/BotonMisPedidos';
 import { BotonPedido } from '../components/BotonPedido';
 import { Encabezado } from '../components/Encabezado';
+import { useCargarStock } from '../hooks/useCargarStock';
 import { useEnApp } from '../hooks/useEnApp';
 import { registrarServiceWorker } from '../services/serviceWorker';
 import { escucharCuenta, useCuentaStore } from '../stores/useCuentaStore';
@@ -23,6 +24,7 @@ const RUTAS_SOLO_APP = ['/entrar', '/sellos', '/cuenta'];
 export default function RootLayout() {
   const fuentesListas = useFuentesSabor();
   useEffect(registrarServiceWorker, []);
+  useCargarStock();
 
   // La cuenta existe solo en la app instalada; la página no pide ingresar.
   const enApp = useEnApp();
