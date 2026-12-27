@@ -112,6 +112,8 @@ export const SOLO_PEDIDOSYA: { id: string; nombre: string; categoria: string }[]
   { id: 'tequenos:10', nombre: 'Tequeños fritos x10', categoria: 'tequeño' },
   { id: 'tequenos-6-y-2-arepas', nombre: '6 tequeños, 2 arepas y 2 salsas', categoria: 'combo' },
 ];
+// Las salsas que van con el producto, cuando el menú no lo dice (dicho por el local).
+const SALSAS: Record<string, number> = { 'tequenos-20': 2 };
 const SIMPLES = { arepa: ['pollo', 'carne', 'queso', 'domino'], empanada: ['pollo', 'carne', 'queso', 'domino'] };
 
 export type Canal = 'pagina' | 'pedidosya';
@@ -267,7 +269,7 @@ export function calcularCostos(
     if (!p) return null;
     const incluye = p.acompañamientos ?? [];
     const cuantos = incluye.reduce((acc, t) => acc + Number(/^(\d+) teque/i.exec(t)?.[1] ?? 0), 0);
-    const salsas = incluye.filter((t) => /salsa/i.test(t)).length;
+    const salsas = SALSAS[id] ?? incluye.filter((t) => /salsa/i.test(t)).length;
     if (p.esCombo) return caja(cuantos, salsas);
     if (p.categoriaBase === 'acompañamiento' && /salsa/i.test(p.nombre)) return SALSA;
     const lleva = relleno(id);
@@ -367,6 +369,8 @@ export interface PrecioCalculado {
   costo: number;
   precio: number; // a cuánto se vende hoy; 0 si no se sabe
   queda: number; // después de comida, envase, comisión y gastos fijos
+  /** Lo que queda, en % de lo que entra (el precio menos la comisión). Se compara con lo que se quiere ganar. */
+  gana: number;
   minimo: number;
   sugerido: number; // 0: con esos porcentajes no hay precio que alcance
   faltan: string[]; // principales sin costo: los números no valen
@@ -386,6 +390,8 @@ export function calcularPrecio(c: Calculadora, receta: Receta, precio: number, c
     costo,
     precio,
     queda,
+    // Para abajo: con 19,6% no dice 20% si el objetivo es 20.
+    gana: precio ? Math.floor((queda / (precio * entra)) * 100 + 1e-9) : 0,
     minimo: costo / (1 - fijos) / entra,
     sugerido: margen > 0.02 ? redondearPrecio(costo / margen / entra) : 0,
     faltan,

@@ -29,6 +29,7 @@ const GRUPOS = [
   { titulo: 'Otros', icono: 'cafe-outline', categorias: ['bebida', 'postre', 'acompañamiento'] },
 ] as const;
 const conSigno = (n: number) => (n < 0 ? `−${formatPrice(-n)}` : formatPrice(n));
+const conPorciento = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n)}%`;
 const porciento = (t: string) => Math.min(90, leerPesos(t));
 
 // Cuánto queda de cada producto y a cuánto conviene venderlo.
@@ -122,7 +123,10 @@ export function Precios(props: PropsCostos) {
                       </View>
                       <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                         <Text style={styles.queda}>{sabe && x.precio ? conSigno(r.queda) : '–'}</Text>
-                        <Text style={{ color: e.color, fontSize: 13, fontWeight: '600' }}>{e.texto}</Text>
+                        <Text style={{ color: e.color, fontSize: 13, fontWeight: '600' }}>
+                          {e.texto}
+                          {sabe && x.precio ? `, ${conPorciento(r.gana)}` : ''}
+                        </Text>
                       </View>
                       <Ionicons name={abre ? 'chevron-down' : 'chevron-forward'} size={18} color={colors.acento} />
                     </Pressable>
@@ -144,7 +148,10 @@ export function Precios(props: PropsCostos) {
         );
       })}
       <Text style={piezas.ayuda}>
-        El número de la derecha es lo que te queda por unidad. En los combos se usa el promedio de los rellenos simples: pollo, carne, queso, y porotos con queso.
+        {canal === 'pedidosya'
+          ? 'A la derecha, lo que te queda por unidad y qué parte es de lo que te deposita PedidosYa. '
+          : 'A la derecha, lo que te queda por unidad y qué parte es del precio de venta. '}
+        En los combos se usa el promedio de los rellenos simples: pollo, carne, queso, y porotos con queso.
       </Text>
     </>
   );
@@ -198,7 +205,7 @@ function Detalle({ datos, calculo, recargar, id, canal, receta, resultado: r, fi
           <Campo etiqueta="Probar otro precio, $" value={prueba} onChangeText={setPrueba} keyboardType="number-pad" maxLength={9} />
           {precio ? (
             <Text style={piezas.texto}>
-              Te {probado.queda < 0 ? 'faltan' : 'quedan'} <Text style={[piezas.fuerte, { color: ESTADO[probado.estado].color }]}>{formatPrice(Math.abs(probado.queda))}</Text> por unidad.
+              Te {probado.queda < 0 ? 'faltan' : 'quedan'} <Text style={[piezas.fuerte, { color: ESTADO[probado.estado].color }]}>{formatPrice(Math.abs(probado.queda))}</Text> por unidad ({conPorciento(probado.gana)}).
             </Text>
           ) : null}
           <Aviso aviso={aviso} />
