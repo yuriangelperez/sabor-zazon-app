@@ -41,14 +41,9 @@ export function gastoPorProducto(unidad: UnidadRelleno, valor: number): number {
 /** Lo que pesa una bolsa de carne o de pollo, dicho por el local. */
 export const GRAMOS_BOLSA = 180;
 
-/** El rendimiento como se lee y se escribe: en gramos, o en unidades si se cuenta así. */
-export function rindeEnGramos(unidad: UnidadRelleno, valor: number): number {
-  return unidad === 'bolsa' ? Math.round(GRAMOS_BOLSA / valor) : valor;
-}
-
-/** Al revés: la base guarda cuántos salen de una bolsa. */
-export function rindeDesdeGramos(unidad: UnidadRelleno, gramos: number): number {
-  return unidad === 'bolsa' ? Math.round((GRAMOS_BOLSA / gramos) * 100) / 100 : gramos;
+/** Si de una bolsa salen 2, cada uno lleva "90 g". */
+export function gramosSiSalen(salen: number): string {
+  return `${numeroCorto(GRAMOS_BOLSA / salen, 1)} g`;
 }
 
 /** Cuántos de un producto salen con lo que hay. */

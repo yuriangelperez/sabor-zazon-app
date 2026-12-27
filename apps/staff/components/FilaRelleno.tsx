@@ -9,12 +9,11 @@ import {
   cantidadConUnidad,
   cantidadCorta,
   GRAMOS_BOLSA,
+  gramosSiSalen,
   leerNumero,
   nombreUnidad,
   numeroCorto,
   quedaPoco,
-  rindeDesdeGramos,
-  rindeEnGramos,
 } from '@sabor/utils';
 
 import { LINEA, MAL, usePagina } from '../constants/panel';
@@ -22,7 +21,7 @@ import { Nivel, piezas } from './piezas';
 
 const PASO = { bolsa: 1, kg: 0.5, unidad: 1 } as const;
 const AYUDA_RINDE = {
-  bolsa: `Gramos que lleva cada uno (la bolsa pesa ${GRAMOS_BOLSA} g):`,
+  bolsa: `Cuántos salen de una bolsa de ${GRAMOS_BOLSA} g:`,
   kg: 'Gramos que lleva cada uno:',
   unidad: 'Cuántos trae cada uno:',
 } as const;
@@ -100,12 +99,7 @@ export function FilaRelleno({
   };
 
   const valoresNuevos = editando
-    ? Object.fromEntries(
-        rendimientos.map((x) => {
-          const n = leerNumero(editando.valores[x.productoId]);
-          return [x.productoId, n ? rindeDesdeGramos(r.unidad, n) : null];
-        })
-      )
+    ? Object.fromEntries(rendimientos.map((x) => [x.productoId, leerNumero(editando.valores[x.productoId])]))
     : {};
   const avisarNuevo = editando ? leerNumero(editando.avisar) : null;
   const edicionValida = avisarNuevo != null && Object.values(valoresNuevos).every((v) => v != null && v > 0);
@@ -229,6 +223,7 @@ export function FilaRelleno({
                   key={x.productoId}
                   etiqueta={nombreDe(x.productoId, productos)}
                   valor={editando.valores[x.productoId]}
+                  nota={r.unidad === 'bolsa' && valoresNuevos[x.productoId] ? `${gramosSiSalen(valoresNuevos[x.productoId]!)} cada una` : undefined}
                   onChange={(v) => setEditando({ ...editando, valores: { ...editando.valores, [x.productoId]: v } })}
                 />
               ))}
@@ -267,21 +262,25 @@ export function FilaRelleno({
                     {g.filas.map((x) => (
                       <View key={x.productoId} style={styles.opcion}>
                         <Text style={styles.opcionNumero}>
-                          {r.cantidad == null ? `${numeroCorto(rindeEnGramos(r.unidad, x.valor))}${r.unidad === 'unidad' ? '' : ' g'}` : alcanzaPara(r, x.valor)}
+                          {r.cantidad == null ? `${numeroCorto(x.valor)}${r.unidad === 'kg' ? ' g' : ''}` : alcanzaPara(r, x.valor)}
                         </Text>
-                        <Text style={[piezas.texto, { flex: 1 }]}>{nombreDe(x.productoId, productos).replace(/^(Arepa|Empanada) (de )?/, '')}</Text>
+                        <Text style={[piezas.texto, { flex: 1 }]}>{nombreDe(x.productoId, productos).replace(/^(Arepa|Empanada) (de )?/, '')}
+                          {r.unidad === 'unidad' || (r.unidad === 'kg' && r.cantidad == null) ? null : (
+                            <Text style={styles.nota}> {r.unidad === 'bolsa' ? gramosSiSalen(x.valor) : `${numeroCorto(x.valor)} g`}</Text>
+                          )}
+                        </Text>
                       </View>
                     ))}
                   </View>
                 ))}
               </View>
               <Button
-                label={r.unidad === 'unidad' ? 'Cambiar cuánto rinde' : 'Cambiar cuántos gramos lleva'}
+                label={r.unidad === 'kg' ? 'Cambiar cuántos gramos lleva' : 'Cambiar cuánto rinde'}
                 variante="contorno"
                 onPress={() =>
                   setEditando({
                     avisar: numeroCorto(r.avisarCon, 2),
-                    valores: Object.fromEntries(rendimientos.map((x) => [x.productoId, numeroCorto(rindeEnGramos(r.unidad, x.valor), 2)])),
+                    valores: Object.fromEntries(rendimientos.map((x) => [x.productoId, numeroCorto(x.valor, 2)])),
                   })
                 }
                 icono={<Ionicons name="create-outline" size={18} color={colors.acento} />}
@@ -303,10 +302,11 @@ function Paso({ icono, etiqueta, onPress }: { icono: 'add' | 'remove'; etiqueta:
   );
 }
 
-function Campo({ etiqueta, valor, onChange }: { etiqueta: string; valor: string; onChange: (v: string) => void }) {
+function Campo({ etiqueta, valor, nota, onChange }: { etiqueta: string; valor: string; nota?: string; onChange: (v: string) => void }) {
   return (
     <View style={styles.linea}>
       <Text style={[piezas.texto, { flex: 1 }]}>{etiqueta}</Text>
+      {nota ? <Text style={styles.nota}>{nota}</Text> : null}
       <TextInput
         accessibilityLabel={etiqueta}
         value={valor}
