@@ -113,7 +113,7 @@ export const SOLO_PEDIDOSYA: { id: string; nombre: string; categoria: string }[]
   { id: 'tequenos-6-y-2-arepas', nombre: '6 tequeños, 2 arepas y 2 salsas', categoria: 'combo' },
 ];
 // Las salsas que van con el producto, cuando el menú no lo dice (dicho por el local).
-const SALSAS: Record<string, number> = { 'tequenos-20': 2 };
+const SALSAS: Record<string, number> = { 'tequenos-fritos-6': 1, 'tequenos-fritos-12': 1, 'tequenos-20': 2 };
 const SIMPLES = { arepa: ['pollo', 'carne', 'queso', 'domino'], empanada: ['pollo', 'carne', 'queso', 'domino'] };
 
 export type Canal = 'pagina' | 'pedidosya';
