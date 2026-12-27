@@ -9,7 +9,7 @@ import {
   type Canal, type PrecioCalculado, type Receta,
 } from '@sabor/utils';
 
-import { BIEN, LINEA, MAL } from '../../constants/panel';
+import { BIEN, LINEA, MAL, usePagina } from '../../constants/panel';
 import { Caja } from '../Caja';
 import { Campo, Enlace, Opcion, piezas } from '../piezas';
 import { Aviso, Renglon, useGuardado, type PropsCostos } from './comun';
@@ -36,6 +36,7 @@ const porciento = (t: string) => Math.min(90, leerPesos(t));
 export function Precios(props: PropsCostos) {
   const { datos, calculo, productos, recargar, irA } = props;
   const { ajustes } = datos;
+  const { angosta, dosColumnas } = usePagina();
   const [canal, setCanal] = useState<Canal>('pagina');
   const [abierto, setAbierto] = useState('');
   const [comision, setComision] = useState(String(ajustes.comision));
@@ -71,6 +72,81 @@ export function Precios(props: PropsCostos) {
     ...(canal === 'pedidosya' ? SOLO_PEDIDOSYA.map((p) => ({ ...p, precio: datos.preciosPedidosYa[p.id] ?? 0 })) : []),
   ];
 
+  const grupo = (g: (typeof GRUPOS)[number]) => {
+    const filas = lista.filter((x) => (g.categorias as readonly string[]).includes(x.categoria));
+    if (filas.length === 0) return null;
+    return (
+      <Caja key={g.titulo} titulo={g.titulo} icono={g.icono}>
+        <View>
+          {angosta ? null : (
+            <View style={styles.titulos}>
+              <Text style={[styles.nota, { flex: 1 }]}>Producto</Text>
+              <Text style={[styles.nota, styles.monto]}>Cuesta</Text>
+              <Text style={[styles.nota, styles.monto]}>Vendés a</Text>
+              <Text style={[styles.nota, styles.ganas]}>Te queda</Text>
+              <View style={{ width: 18 }} />
+            </View>
+          )}
+          {filas.map((x, i) => {
+            const receta = calculo.receta(x.id, canal);
+            if (!receta) return null;
+            const r = calcularPrecio(calculo, receta, x.precio, canal === 'pedidosya' ? ajustes.comision : 0, ajustes.ganancia, fijos);
+            const e = ESTADO[r.estado];
+            const abre = abierto === `${canal} ${x.id}`;
+            const sabe = r.estado !== 'falta_costo';
+            return (
+              <View key={x.id} style={(i > 0 || !angosta) && styles.linea}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: abre }}
+                  aria-expanded={abre}
+                  onPress={() => setAbierto(abre ? '' : `${canal} ${x.id}`)}
+                  style={styles.fila}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={piezas.fuerte}>{x.nombre}</Text>
+                    {angosta ? (
+                      <Text style={styles.nota}>
+                        {sabe ? `Cuesta ${formatPrice(r.costo)}` : `Falta ${enumerar(calculo, r.faltan, 3)}`}
+                        {x.precio ? `, vendés a ${formatPrice(x.precio)}` : ''}
+                      </Text>
+                    ) : sabe ? null : (
+                      <Text style={styles.nota}>Falta {enumerar(calculo, r.faltan, 3)}</Text>
+                    )}
+                  </View>
+                  {angosta ? null : (
+                    <>
+                      <Text style={[piezas.texto, styles.monto]}>{sabe ? formatPrice(r.costo) : '–'}</Text>
+                      <Text style={[piezas.texto, styles.monto]}>{x.precio ? formatPrice(x.precio) : '–'}</Text>
+                    </>
+                  )}
+                  <View style={[{ alignItems: 'flex-end', flexShrink: 0 }, !angosta && styles.ganas]}>
+                    <Text style={styles.queda}>{sabe && x.precio ? conSigno(r.queda) : '–'}</Text>
+                    <Text style={{ color: e.color, fontSize: 13, fontWeight: '600' }}>
+                      {e.texto}
+                      {sabe && x.precio ? `, ${conPorciento(r.gana)}` : ''}
+                    </Text>
+                  </View>
+                  <Ionicons name={abre ? 'chevron-down' : 'chevron-forward'} size={18} color={colors.acento} />
+                </Pressable>
+                {abre ? (
+                  sabe ? (
+                    <Detalle key={`${canal}${x.id}`} {...props} id={x.id} canal={canal} receta={receta} resultado={r} fijos={fijos} />
+                  ) : (
+                    <View style={styles.detalle}>
+                      <Text style={piezas.ayuda}>Para saber cuánto cuesta y a cuánto venderlo, falta el costo de {enumerar(calculo, r.faltan)}.</Text>
+                      <Button label="Escribir costos" variante="contorno" onPress={() => irA('compras', true)} style={styles.boton} />
+                    </View>
+                  )
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </Caja>
+    );
+  };
+
   return (
     <>
       <View style={piezas.opciones}>
@@ -78,79 +154,37 @@ export function Precios(props: PropsCostos) {
         <Opcion texto="PedidosYa" elegida={canal === 'pedidosya'} onPress={() => setCanal('pedidosya')} />
       </View>
       <Caja titulo="Cómo se calcula" icono="calculator-outline">
-        <View style={styles.campos}>
-          <Campo etiqueta="Querés ganar, %" value={ganancia} onChangeText={setGanancia} keyboardType="number-pad" maxLength={2} estilo={styles.campo} />
-          <Campo etiqueta="Se queda PedidosYa, %" value={comision} onChangeText={setComision} keyboardType="number-pad" maxLength={2} estilo={styles.campo} />
+        <View style={angosta ? { gap: 14 } : styles.calculo}>
+          <View style={styles.campos}>
+            <Campo etiqueta="Querés ganar, %" value={ganancia} onChangeText={setGanancia} keyboardType="number-pad" maxLength={2} estilo={styles.campo} />
+            <Campo etiqueta="Se queda PedidosYa, %" value={comision} onChangeText={setComision} keyboardType="number-pad" maxLength={2} estilo={styles.campo} />
+          </View>
+          <Text style={[piezas.ayuda, !angosta && { flex: 1 }]}>
+            {!ajustes.gastosFijos
+              ? 'No incluye los gastos fijos (alquiler, luz, sueldos): escribilos en Resumen.'
+              : fijos
+                ? `Los gastos fijos se llevan el ${numeroCorto(fijos * 100, 0)}% de lo que entra.`
+                : 'Los gastos fijos no están incluidos: con las ventas cargadas no alcanza para repartirlos. Escribí en Resumen cuánto venden por mes en total.'}
+          </Text>
         </View>
         <Aviso aviso={aviso} />
         {cambiaron ? <Button label={ocupado ? '…' : 'Guardar'} disabled={ocupado} onPress={() => void guardar()} style={styles.boton} /> : null}
-        <Text style={piezas.ayuda}>
-          {!ajustes.gastosFijos
-            ? 'No incluye los gastos fijos (alquiler, luz, sueldos): escribilos en Resumen.'
-            : fijos
-              ? `Los gastos fijos se llevan el ${numeroCorto(fijos * 100, 0)}% de lo que entra.`
-              : 'Los gastos fijos no están incluidos: con las ventas cargadas no alcanza para repartirlos. Escribí en Resumen cuánto venden por mes en total.'}
-        </Text>
       </Caja>
-      {GRUPOS.map((g) => {
-        const filas = lista.filter((x) => (g.categorias as readonly string[]).includes(x.categoria));
-        if (filas.length === 0) return null;
-        return (
-          <Caja key={g.titulo} titulo={g.titulo} icono={g.icono}>
-            <View>
-              {filas.map((x, i) => {
-                const receta = calculo.receta(x.id, canal);
-                if (!receta) return null;
-                const r = calcularPrecio(calculo, receta, x.precio, canal === 'pedidosya' ? ajustes.comision : 0, ajustes.ganancia, fijos);
-                const e = ESTADO[r.estado];
-                const abre = abierto === `${canal} ${x.id}`;
-                const sabe = r.estado !== 'falta_costo';
-                return (
-                  <View key={x.id} style={i > 0 && styles.linea}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: abre }}
-                      aria-expanded={abre}
-                      onPress={() => setAbierto(abre ? '' : `${canal} ${x.id}`)}
-                      style={styles.fila}
-                    >
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={piezas.fuerte}>{x.nombre}</Text>
-                        <Text style={styles.nota}>
-                          {sabe ? `Cuesta ${formatPrice(r.costo)}` : `Falta ${enumerar(calculo, r.faltan, 3)}`}
-                          {x.precio ? `, vendés a ${formatPrice(x.precio)}` : ''}
-                        </Text>
-                      </View>
-                      <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-                        <Text style={styles.queda}>{sabe && x.precio ? conSigno(r.queda) : '–'}</Text>
-                        <Text style={{ color: e.color, fontSize: 13, fontWeight: '600' }}>
-                          {e.texto}
-                          {sabe && x.precio ? `, ${conPorciento(r.gana)}` : ''}
-                        </Text>
-                      </View>
-                      <Ionicons name={abre ? 'chevron-down' : 'chevron-forward'} size={18} color={colors.acento} />
-                    </Pressable>
-                    {abre ? (
-                      sabe ? (
-                        <Detalle key={`${canal}${x.id}`} {...props} id={x.id} canal={canal} receta={receta} resultado={r} fijos={fijos} />
-                      ) : (
-                        <View style={styles.detalle}>
-                          <Text style={piezas.ayuda}>Para saber cuánto cuesta y a cuánto venderlo, falta el costo de {enumerar(calculo, r.faltan)}.</Text>
-                          <Button label="Escribir costos" variante="contorno" onPress={() => irA('compras', true)} style={styles.boton} />
-                        </View>
-                      )
-                    ) : null}
-                  </View>
-                );
-              })}
+      {dosColumnas ? (
+        <View style={styles.columnas}>
+          {[0, 1].map((lado) => (
+            <View key={lado} style={styles.columna}>
+              {GRUPOS.filter((_, i) => i % 2 === lado).map(grupo)}
             </View>
-          </Caja>
-        );
-      })}
+          ))}
+        </View>
+      ) : (
+        GRUPOS.map(grupo)
+      )}
       <Text style={piezas.ayuda}>
         {canal === 'pedidosya'
-          ? 'A la derecha, lo que te queda por unidad y qué parte es de lo que te deposita PedidosYa. '
-          : 'A la derecha, lo que te queda por unidad y qué parte es del precio de venta. '}
+          ? 'El porcentaje es qué parte te queda de lo que te deposita PedidosYa. '
+          : 'El porcentaje es qué parte del precio de venta te queda. '}
         En los combos se usa el promedio de los rellenos simples: pollo, carne, queso, y porotos con queso.
       </Text>
     </>
@@ -233,7 +267,13 @@ function Detalle({ datos, calculo, recargar, id, canal, receta, resultado: r, fi
 }
 
 const styles = StyleSheet.create({
-  campos: { flexDirection: 'row', gap: 12, maxWidth: 480 },
+  columnas: { flexDirection: 'row', gap: 18, alignItems: 'flex-start' },
+  columna: { flex: 1, minWidth: 0, gap: 18 },
+  calculo: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  titulos: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 6 },
+  monto: { width: 68, textAlign: 'right' },
+  ganas: { width: 108, textAlign: 'right' },
+  campos: { flexDirection: 'row', gap: 12, maxWidth: 480, flexGrow: 1 },
   campo: { flex: 1 },
   boton: { alignSelf: 'flex-start', minHeight: 46, paddingVertical: 8, paddingHorizontal: 18 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingVertical: 10 },
